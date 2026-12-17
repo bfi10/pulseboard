@@ -34,9 +34,15 @@
         .dakboard-mode #app { padding-top: 0.75rem !important; padding-bottom: 2rem !important; }
         .dakboard-only { display: none; }
         .locked-mode .edit-only { display: none !important; }
+        .locked-mode .admin-action { display: none !important; }
         .locked-mode .locked-only { display: inline-flex !important; }
+        .role-user .admin-action { display: none !important; }
+        .role-viewer .edit-only,
+        .role-viewer .admin-action { display: none !important; }
+        .role-viewer .locked-only { display: inline-flex !important; }
         .locked-only { display: none; }
-        .locked-mode input.sub-val-input { pointer-events: none; border-color: transparent; background: transparent; }
+        .locked-mode input.sub-val-input,
+        .role-viewer input.sub-val-input { pointer-events: none; border-color: transparent; background: transparent; }
     </style>
 </head>
 <body class="locked-mode bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
@@ -79,14 +85,15 @@
             <!-- Controls (Admin Mode) -->
             <div class="admin-only flex flex-wrap items-center gap-2">
                 <button onclick="openUnlockModal()" class="locked-only items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition">
-                    <i data-lucide="lock" class="w-4 h-4"></i>
-                    Unlock to Edit
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    Sign In
                 </button>
-                <button onclick="lockDashboard()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Lock editing">
-                    <i data-lucide="lock-open" class="w-4 h-4 text-emerald-500"></i>
-                    Lock
+                <span id="currentUserBadge" class="edit-only inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800/60"></span>
+                <button onclick="lockDashboard()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Sign out & lock editing">
+                    <i data-lucide="log-out" class="w-4 h-4 text-emerald-500"></i>
+                    Sign Out
                 </button>
-                <button onclick="openSectionModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+                <button onclick="openSectionModal()" class="admin-action inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
                     <i data-lucide="folder-plus" class="w-4 h-4"></i>
                     Add Section
                 </button>
@@ -94,13 +101,17 @@
                     <i data-lucide="file-down" class="w-4 h-4"></i>
                     PDF Report
                 </button>
-                <button onclick="openAutomationModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
+                <button onclick="openAutomationModal()" class="admin-action inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
                     <i data-lucide="mail-check" class="w-4 h-4"></i>
                     Automation
                 </button>
-                <button onclick="openPasscodeModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Change Passcode">
-                    <i data-lucide="key-round" class="w-4 h-4"></i>
-                    Passcode
+                <button onclick="openUsersModal()" class="admin-action inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Manage Users & Roles">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    Users
+                </button>
+                <button onclick="openAuditModal()" class="admin-action inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="View Audit Log">
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    Audit Log
                 </button>
                 <button onclick="enterDakboardMode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
                     <i data-lucide="monitor" class="w-4 h-4"></i>
@@ -110,7 +121,7 @@
                     <i data-lucide="link" class="w-4 h-4"></i>
                     Copy DAKboard Link
                 </button>
-                <button onclick="openResetModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 dark:text-rose-300 text-sm font-semibold transition">
+                <button onclick="openResetModal()" class="admin-action inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 dark:text-rose-300 text-sm font-semibold transition">
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                     Reset Zero
                 </button>
@@ -245,20 +256,70 @@
     <div id="unlockModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm p-6">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="lock" class="w-5 h-5 text-amber-500"></i> Enter Passcode</h3>
+                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="log-in" class="w-5 h-5 text-amber-500"></i> Sign In</h3>
                 <button onclick="closeModal('unlockModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Enter the admin passcode to add, edit, or change numbers.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Sign in with your username and passcode. Viewers can browse without signing in.</p>
             <form onsubmit="submitUnlock(event)" class="space-y-4">
-                <input id="unlockInput" type="password" inputmode="numeric" required placeholder="Enter passcode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <p id="unlockError" class="hidden text-xs font-semibold text-rose-500 text-center">Incorrect passcode. Please try again.</p>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
+                    <select id="unlockUserInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Passcode</label>
+                    <input id="unlockInput" type="password" inputmode="numeric" required placeholder="Enter passcode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <p id="unlockError" class="hidden text-xs font-semibold text-rose-500 text-center">Invalid username or passcode. Please try again.</p>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="closeModal('unlockModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Unlock</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Sign In</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Manage Users Modal -->
+    <div id="usersModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Manage Users &amp; Access</h3>
+                <button onclick="closeModal('usersModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                <strong>Admin:</strong> full access &bull; <strong>User:</strong> can only adjust numbers &bull; <strong>Viewer:</strong> read-only.
+            </p>
+            <div id="usersList" class="flex-1 overflow-y-auto space-y-2 mb-4 pr-1"></div>
+            <form onsubmit="saveUserAccount(event)" class="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <input id="userFormName" type="text" required placeholder="Username" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input id="userFormPass" type="text" required minlength="4" placeholder="Passcode (4+)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <select id="userFormRole" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="user">User (Numbers)</option>
+                    <option value="admin">Admin (Full)</option>
+                    <option value="viewer">Viewer (Read-only)</option>
+                </select>
+                <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add / Update</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Audit Log Modal -->
+    <div id="auditModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="history" class="w-5 h-5 text-indigo-500"></i> Audit Log</h3>
+                <button onclick="closeModal('auditModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Tracks who made changes and when (shows the most recent 100 entries).</p>
+            <div id="auditLogList" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button onclick="closeModal('auditModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Close</button>
+            </div>
         </div>
     </div>
 
@@ -351,6 +412,45 @@
         let docRef = null;
         let isRemoteReady = false;
         let isUnlocked = false;
+        let currentUser = '';
+        let currentRole = 'viewer'; // 'admin' | 'user' | 'viewer'
+
+        function ensureUsersList() {
+            if (!Array.isArray(state.users) || state.users.length === 0) {
+                state.users = [
+                    { username: 'admin', passcode: state.passcode || '1234', role: 'admin' }
+                ];
+            }
+            return state.users;
+        }
+
+        function updateRoleUI() {
+            document.body.classList.remove('locked-mode', 'role-admin', 'role-user', 'role-viewer');
+            if (!isUnlocked || currentRole === 'viewer') {
+                document.body.classList.add('locked-mode', 'role-viewer');
+            } else if (currentRole === 'user') {
+                document.body.classList.add('role-user');
+            } else {
+                document.body.classList.add('role-admin');
+            }
+            const badge = document.getElementById('currentUserBadge');
+            if (badge) {
+                const roleLabel = currentRole === 'admin' ? 'Admin' : currentRole === 'user' ? 'User' : 'Viewer';
+                badge.textContent = currentUser ? `${currentUser} (${roleLabel})` : '';
+            }
+        }
+
+        function logAudit(action, details = '') {
+            if (!Array.isArray(state.auditLog)) state.auditLog = [];
+            state.auditLog.unshift({
+                id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                user: currentUser || 'Unknown',
+                action,
+                details,
+                at: new Date().toISOString()
+            });
+            if (state.auditLog.length > 100) state.auditLog = state.auditLog.slice(0, 100);
+        }
 
         function renderColorPicker(containerId, hiddenInputId, selectedColor = 'slate') {
             const container = document.getElementById(containerId);
@@ -472,33 +572,22 @@
 
             grid.innerHTML = state.sections.map(sec => {
                 const subsHtml = sec.subsections.map(sub => {
-                    const links = getSubLinks(sub);
-                    const linkBadge = links.map(link => {
-                        const target = link.targetId ? findSubById(link.targetId) : null;
-                        if (!target) return '';
-                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${link.mode === 'subtract' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'}">
-                            <i data-lucide="link-2" class="w-3 h-3"></i>
-                            ${link.mode === 'subtract' ? '−' : '+'} ${escapeHtml(target.sub.name)}
-                           </span>`;
-                    }).join('');
-
                     return `
                     <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).sub}">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0 ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).swatch}"></span>
                                 <span class="font-semibold text-sm truncate">${escapeHtml(sub.name)}</span>
-                                ${linkBadge}
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button onclick="adjustSub('${sub.id}', -1)" class="admin-only edit-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 dark:hover:bg-rose-600 flex items-center justify-center font-bold text-lg transition" title="Subtract 1">−</button>
                             <input type="number" step="any" value="${sub.value}" onchange="setSubValue('${sub.id}', this.value)" class="sub-val-input w-24 text-center font-extrabold text-xl tabular-nums py-1.5 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             <button onclick="adjustSub('${sub.id}', 1)" class="admin-only edit-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-emerald-500 hover:text-white dark:bg-slate-700 dark:hover:bg-emerald-600 flex items-center justify-center font-bold text-lg transition" title="Add 1">+</button>
-                            <button onclick="openSubModal('${sec.id}', '${sub.id}')" class="admin-only edit-only p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit">
+                            <button onclick="openSubModal('${sec.id}', '${sub.id}')" class="admin-only admin-action p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit">
                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                             </button>
-                            <button onclick="deleteSub('${sec.id}', '${sub.id}')" class="admin-only edit-only p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Delete">
+                            <button onclick="deleteSub('${sec.id}', '${sub.id}')" class="admin-only admin-action p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Delete">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
                         </div>
@@ -513,7 +602,7 @@
                             <span class="w-3 h-3 rounded-full ${secTheme.swatch}"></span>
                             <h2 class="text-lg font-extrabold tracking-tight ${secTheme.header}">${escapeHtml(sec.name)}</h2>
                         </div>
-                        <div class="admin-only edit-only flex items-center gap-1">
+                        <div class="admin-only admin-action flex items-center gap-1">
                             <button onclick="openSubModal('${sec.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-xs font-semibold transition">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> Subsection
                             </button>
@@ -541,15 +630,35 @@
         }
 
         // Global handlers
-        function requireUnlocked() {
-            if (!isUnlocked) {
+        function requireCanEditNumbers() {
+            if (!isUnlocked || currentRole === 'viewer') {
                 openUnlockModal();
                 return false;
             }
             return true;
         }
 
+        function requireAdmin() {
+            if (!isUnlocked) {
+                openUnlockModal();
+                return false;
+            }
+            if (currentRole !== 'admin') {
+                showToast('Admin access required');
+                return false;
+            }
+            return true;
+        }
+
         window.openUnlockModal = () => {
+            const select = document.getElementById('unlockUserInput');
+            const users = ensureUsersList();
+            select.innerHTML = users
+                .map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}</option>`)
+                .join('');
+            if (currentUser && users.some(u => u.username.toLowerCase() === currentUser.toLowerCase())) {
+                select.value = users.find(u => u.username.toLowerCase() === currentUser.toLowerCase()).username;
+            }
             document.getElementById('unlockInput').value = '';
             document.getElementById('unlockError').classList.add('hidden');
             document.getElementById('unlockModal').classList.remove('hidden');
@@ -559,26 +668,126 @@
 
         window.submitUnlock = (e) => {
             e.preventDefault();
+            const username = document.getElementById('unlockUserInput').value.trim();
             const entered = document.getElementById('unlockInput').value;
-            const currentPass = state.passcode || "1234";
-            if (entered === currentPass) {
-                isUnlocked = true;
-                document.body.classList.remove('locked-mode');
+            if (!username) return;
+
+            const users = ensureUsersList();
+            const match = users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.passcode === entered);
+
+            if (match) {
+                currentUser = match.username;
+                currentRole = match.role || 'viewer';
+                isUnlocked = currentRole !== 'viewer';
+                updateRoleUI();
                 closeModal('unlockModal');
-                showToast('Editing unlocked');
+                showToast(`Signed in as ${currentUser} (${currentRole})`);
             } else {
                 document.getElementById('unlockError').classList.remove('hidden');
             }
         };
 
+        window.openUsersModal = () => {
+            if (!requireAdmin()) return;
+            renderUsersList();
+            document.getElementById('usersModal').classList.remove('hidden');
+            document.getElementById('usersModal').classList.add('flex');
+        };
+
+        function renderUsersList() {
+            const list = document.getElementById('usersList');
+            const users = ensureUsersList();
+            list.innerHTML = users.map(u => {
+                const roleBadge = u.role === 'admin'
+                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                    : u.role === 'user'
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+                const canDelete = users.length > 1 && u.username.toLowerCase() !== currentUser.toLowerCase();
+                return `
+                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-bold text-sm truncate">${escapeHtml(u.username)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${roleBadge}">${escapeHtml(u.role)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="deleteUserAccount('${escapeHtml(u.username)}')" ${canDelete ? '' : 'disabled'} class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none" title="Remove user">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        window.saveUserAccount = (e) => {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const username = document.getElementById('userFormName').value.trim();
+            const passcode = document.getElementById('userFormPass').value.trim();
+            const role = document.getElementById('userFormRole').value;
+            if (!username || passcode.length < 4) return;
+
+            const users = ensureUsersList();
+            const existing = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+            if (existing) {
+                existing.username = username;
+                existing.passcode = passcode;
+                existing.role = role;
+                logAudit(`Updated user "${username}"`, `Role: ${role}`);
+            } else {
+                users.push({ username, passcode, role });
+                logAudit(`Added user "${username}"`, `Role: ${role}`);
+            }
+            document.getElementById('userFormName').value = '';
+            document.getElementById('userFormPass').value = '';
+            renderUsersList();
+            persistState('User saved');
+        };
+
+        window.deleteUserAccount = (username) => {
+            if (!requireAdmin()) return;
+            const users = ensureUsersList();
+            if (users.length <= 1) return;
+            state.users = users.filter(u => u.username.toLowerCase() !== username.toLowerCase());
+            logAudit(`Removed user "${username}"`);
+            renderUsersList();
+            persistState('User removed');
+        };
+
+        window.openAuditModal = () => {
+            if (!requireAdmin()) return;
+            const list = document.getElementById('auditLogList');
+            const entries = Array.isArray(state.auditLog) ? state.auditLog : [];
+            if (!entries.length) {
+                list.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">No changes logged yet.</p>';
+            } else {
+                list.innerHTML = entries.map(item => `
+                    <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                        <div>
+                            <span class="font-bold text-sm text-indigo-600 dark:text-indigo-400">${escapeHtml(item.user)}</span>
+                            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100 ml-1.5">${escapeHtml(item.action)}</span>
+                            ${item.details ? `<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(item.details)}</div>` : ''}
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-400 shrink-0">${new Date(item.at).toLocaleString()}</div>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('auditModal').classList.remove('hidden');
+            document.getElementById('auditModal').classList.add('flex');
+        };
+
         window.lockDashboard = () => {
             isUnlocked = false;
-            document.body.classList.add('locked-mode');
-            showToast('Dashboard locked');
+            currentRole = 'viewer';
+            currentUser = '';
+            updateRoleUI();
+            showToast('Signed out');
         };
 
         window.openPasscodeModal = () => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             document.getElementById('newPasscodeInput').value = '';
             document.getElementById('passcodeModal').classList.remove('hidden');
             document.getElementById('passcodeModal').classList.add('flex');
@@ -589,18 +798,22 @@
             const newPass = document.getElementById('newPasscodeInput').value.trim();
             if (newPass.length < 4) return;
             state.passcode = newPass;
+            logAudit('Changed admin passcode');
             closeModal('passcodeModal');
             persistState('Passcode updated');
         };
 
         window.adjustSub = (subId, delta) => {
-            if (!requireUnlocked()) return;
+            if (!requireCanEditNumbers()) return;
+            const found = findSubById(subId);
+            const oldVal = found ? found.sub.value : '';
             applyDeltaWithLinks(subId, Number(delta));
+            if (found) logAudit(`Adjusted "${found.sub.name}"`, `${delta > 0 ? '+' : ''}${delta} (${oldVal} → ${found.sub.value})`);
             persistState();
         };
 
         window.setSubValue = (subId, newVal) => {
-            if (!requireUnlocked()) { render(); return; }
+            if (!requireCanEditNumbers()) { render(); return; }
             const found = findSubById(subId);
             if (!found) return;
             const parsed = Number(newVal);
@@ -609,12 +822,13 @@
             const delta = parsed - oldVal;
             if (delta !== 0) {
                 applyDeltaWithLinks(subId, delta);
+                logAudit(`Set "${found.sub.name}"`, `${oldVal} → ${found.sub.value}`);
                 persistState('Updated');
             }
         };
 
         window.openSectionModal = (secId = '') => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             document.getElementById('editSectionId').value = secId;
             const sec = state.sections.find(s => s.id === secId);
             document.getElementById('sectionModalTitle').textContent = sec ? 'Edit Section' : 'Add Main Section';
@@ -626,7 +840,7 @@
 
         window.saveSection = (e) => {
             e.preventDefault();
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             const id = document.getElementById('editSectionId').value;
             const name = document.getElementById('sectionNameInput').value.trim();
             const color = document.getElementById('sectionColorInput').value || 'slate';
@@ -636,23 +850,27 @@
                 if (sec) {
                     sec.name = name;
                     sec.color = color;
+                    logAudit(`Edited section "${name}"`);
                 }
             } else {
                 state.sections.push({ id: 'sec_' + Date.now(), name, color, subsections: [] });
+                logAudit(`Added section "${name}"`);
             }
             closeModal('sectionModal');
             persistState('Section saved');
         };
 
         window.deleteSection = (secId) => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
+            const sec = state.sections.find(s => s.id === secId);
             if (!confirm('Delete this section and all its subsections?')) return;
             state.sections = state.sections.filter(s => s.id !== secId);
+            if (sec) logAudit(`Deleted section "${sec.name}"`);
             persistState('Section deleted');
         };
 
         window.openSubModal = (secId, subId = '') => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             document.getElementById('subSectionId').value = secId;
             document.getElementById('editSubId').value = subId;
             const sec = state.sections.find(s => s.id === secId);
@@ -693,7 +911,7 @@
 
         window.saveSub = (e) => {
             e.preventDefault();
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             const secId = document.getElementById('subSectionId').value;
             const subId = document.getElementById('editSubId').value;
             const name = document.getElementById('subNameInput').value.trim();
@@ -719,21 +937,24 @@
                     sub.links = links;
                     delete sub.linkTargetId;
                     delete sub.linkMode;
+                    logAudit(`Edited subsection "${name}"`, `Section: ${sec.name}`);
                 }
             } else {
                 sec.subsections.push({
                     id: 'sub_' + Date.now(),
                     name, value, color, links
                 });
+                logAudit(`Added subsection "${name}"`, `Section: ${sec.name}, Value: ${value}`);
             }
             closeModal('subModal');
             persistState('Subsection saved');
         };
 
         window.deleteSub = (secId, subId) => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             const sec = state.sections.find(s => s.id === secId);
             if (!sec) return;
+            const removed = sec.subsections.find(x => x.id === subId);
             sec.subsections = sec.subsections.filter(x => x.id !== subId);
             for (const s of state.sections) {
                 for (const item of s.subsections) {
@@ -743,22 +964,24 @@
                     }
                 }
             }
+            if (removed) logAudit(`Deleted subsection "${removed.name}"`, `Section: ${sec.name}`);
             persistState('Subsection deleted');
         };
 
         window.openResetModal = () => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             document.getElementById('resetModal').classList.remove('hidden');
             document.getElementById('resetModal').classList.add('flex');
         };
 
         window.confirmResetZero = () => {
-            if (!requireUnlocked()) return;
+            if (!requireAdmin()) return;
             for (const sec of state.sections) {
                 for (const sub of sec.subsections) {
                     sub.value = 0;
                 }
             }
+            logAudit('Reset all counts to 0');
             closeModal('resetModal');
             persistState('All counts reset to 0');
         };
@@ -1016,8 +1239,28 @@ function resetAllToZero() {
         let autoScrollPausedUntil = 0;
         let autoScrollDir = 1;
         let autoScrollPos = 0;
+        let isAutoScrolling = false;
         const AUTO_SCROLL_SPEED = 0.45; // px/frame (~27px/sec)
         const AUTO_SCROLL_PAUSE_MS = 2500;
+        const AUTO_SCROLL_USER_PAUSE_MS = 7000; // Hold for 7s on user interaction
+
+        function pauseAutoScrollForUser() {
+            if (!document.body.classList.contains('dakboard-mode')) return;
+            autoScrollPos = window.scrollY || 0;
+            autoScrollPausedUntil = performance.now() + AUTO_SCROLL_USER_PAUSE_MS;
+        }
+
+        // Allow free movement when the user scrolls, touches, clicks, or uses arrow/page keys
+        ['wheel', 'touchstart', 'touchmove', 'mousedown', 'pointerdown', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, pauseAutoScrollForUser, { passive: true });
+        });
+
+        window.addEventListener('scroll', () => {
+            if (!document.body.classList.contains('dakboard-mode')) return;
+            if (!isAutoScrolling) {
+                pauseAutoScrollForUser();
+            }
+        }, { passive: true });
 
         function autoScrollStep(now) {
             if (!document.body.classList.contains('dakboard-mode')) {
@@ -1037,7 +1280,12 @@ function resetAllToZero() {
                         autoScrollDir = 1;
                         autoScrollPausedUntil = now + AUTO_SCROLL_PAUSE_MS;
                     }
+                    isAutoScrolling = true;
                     window.scrollTo(0, autoScrollPos);
+                    isAutoScrolling = false;
+                } else {
+                    // Keep position synced while user moves freely
+                    autoScrollPos = window.scrollY || 0;
                 }
             } else {
                 autoScrollPos = 0;
