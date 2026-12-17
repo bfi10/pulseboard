@@ -62,16 +62,8 @@
         <!-- Header (Hidden in DAKboard Mode) -->
         <header id="mainHeader" class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
             <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Police Car">
-                        <rect x="9.5" y="4.5" width="2.5" height="2" rx="0.5" fill="#ef4444" stroke="#ef4444" />
-                        <rect x="12" y="4.5" width="2.5" height="2" rx="0.5" fill="#3b82f6" stroke="#3b82f6" />
-                        <path d="M5 11l1.8-4.5h10.4L19 11" />
-                        <rect x="3" y="11" width="18" height="6" rx="2" fill="currentColor" fill-opacity="0.18" />
-                        <circle cx="7.5" cy="17" r="2" fill="currentColor" />
-                        <circle cx="16.5" cy="17" r="2" fill="currentColor" />
-                        <line x1="12" y1="11" x2="12" y2="17" />
-                    </svg>
+                <div class="w-11 h-11 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-lg shadow-indigo-500/10 overflow-hidden p-0.5 shrink-0">
+                    <img src="33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png" alt="CPPA Logo" class="w-full h-full object-contain" onerror="this.onerror=null;this.src='https://placehold.co/64x64/1e293b/ffffff?text=CPPA';" />
                 </div>
                 <div>
                     <div class="flex items-center gap-2.5">
@@ -81,7 +73,6 @@
                             <span id="syncText">Connecting...</span>
                         </span>
                     </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live DAKboard Tracker &bull; Linked Subsections</p>
                 </div>
             </div>
 
@@ -108,7 +99,7 @@
                     <i data-lucide="folder-plus" class="w-4 h-4"></i>
                     Add Section
                 </button>
-                <button onclick="exportPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                <button onclick="exportPDF()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
                     <i data-lucide="file-down" class="w-4 h-4"></i>
                     PDF Report
                 </button>
@@ -124,15 +115,15 @@
                     <i data-lucide="history" class="w-4 h-4"></i>
                     Audit Log
                 </button>
-                <button onclick="enterDakboardMode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
+                <button onclick="enterDakboardMode()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
                     <i data-lucide="monitor" class="w-4 h-4"></i>
                     DAKboard Mode
                 </button>
-                <button onclick="copyDakboardLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Copy URL with ?mode=dakboard">
+                <button onclick="copyDakboardLink()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Copy URL with ?mode=dakboard">
                     <i data-lucide="link" class="w-4 h-4"></i>
                     Copy DAKboard Link
                 </button>
-                <button onclick="copyHearingsDakboardLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-700 dark:bg-violet-900/30 dark:hover:bg-violet-900/50 dark:text-violet-300 text-sm font-semibold transition" title="Copy Hearings DAKboard URL">
+                <button onclick="copyHearingsDakboardLink()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-700 dark:bg-violet-900/30 dark:hover:bg-violet-900/50 dark:text-violet-300 text-sm font-semibold transition" title="Copy Hearings DAKboard URL">
                     <i data-lucide="link-2" class="w-4 h-4"></i>
                     Copy Hearings Link
                 </button>
@@ -140,7 +131,7 @@
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                     Reset Zero
                 </button>
-                <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition" title="Toggle Dark/Light Mode">
+                <button onclick="toggleTheme()" class="edit-only p-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition" title="Toggle Dark/Light Mode">
                     <i data-lucide="sun-moon" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -151,19 +142,6 @@
 
         <!-- Hearings Tracker View (Second Dashboard) -->
         <div id="hearingsView" class="hidden space-y-6">
-            <!-- Header Bar -->
-            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl bg-violet-600/15 text-violet-600 dark:text-violet-400 flex items-center justify-center">
-                        <i data-lucide="calendar-days" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-lg font-extrabold tracking-tight">Hearings Tracker</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Select hearing type &rarr; Pick date &rarr; Paste numbered list &bull; Auto-clears after hearing date</p>
-                    </div>
-                </div>
-            </div>
-
             <!-- 3-Step Guided Builder (Signed-in only) -->
             <div class="admin-only edit-only rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -492,8 +470,25 @@
         let isUnlocked = false;
         let currentUser = '';
         let currentRole = 'viewer'; // 'admin' | 'user' | 'viewer'
+        let inactivityTimer = null;
+        const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
         let currentView = new URLSearchParams(window.location.search).get('view') === 'hearings' ? 'hearings' : 'main';
         let selectedHearingDate = new Date().toISOString().slice(0, 10);
+
+        function resetInactivityTimer() {
+            clearTimeout(inactivityTimer);
+            if (!isUnlocked) return;
+            inactivityTimer = setTimeout(() => {
+                if (isUnlocked) {
+                    lockDashboard();
+                    showToast('Signed out after 30 minutes of inactivity');
+                }
+            }, INACTIVITY_TIMEOUT_MS);
+        }
+
+        ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach(evt => {
+            window.addEventListener(evt, resetInactivityTimer, { passive: true });
+        });
 
         function ensureHearingsData() {
             if (!state.hearings || typeof state.hearings !== 'object') {
@@ -504,7 +499,7 @@
 
         function ensureStatSubsection(sectionName, sectionColor, subName, subColor) {
             if (!Array.isArray(state.sections)) state.sections = [];
-            let sec = state.sections.find(s => s.name.toLowerCase() === sectionName.toLowerCase());
+            let sec = state.sections.find(s => (s.name || '').toLowerCase() === sectionName.toLowerCase());
             if (!sec) {
                 sec = {
                     id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -514,7 +509,8 @@
                 };
                 state.sections.push(sec);
             }
-            let sub = sec.subsections.find(x => x.name.toLowerCase() === subName.toLowerCase());
+            if (!Array.isArray(sec.subsections)) sec.subsections = [];
+            let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
             if (!sub) {
                 sub = {
                     id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -536,15 +532,10 @@
 
             const chiefItems = Array.isArray(dayData.chief) ? dayData.chief : [];
             const safetyItems = Array.isArray(dayData.safety) ? dayData.safety : [];
-            if (!chiefItems.length && !safetyItems.length) return false;
+            if (chiefItems.length === 0 && safetyItems.length === 0) return false;
 
-            const isDispatcher = (title) => /\(CCS\)/i.test(String(title || ''));
-            const counts = {
-                patrolChief: 0,
-                patrolSafety: 0,
-                dispChief: 0,
-                dispSafety: 0
-            };
+            const isDispatcher = (name) => /\(ccs\)/i.test(String(name || ''));
+            const counts = { patrolChief: 0, patrolSafety: 0, dispChief: 0, dispSafety: 0 };
 
             chiefItems.forEach(item => {
                 if (isDispatcher(item.title)) counts.dispChief++;
@@ -1136,6 +1127,7 @@
                 currentRole = match.role || 'viewer';
                 isUnlocked = currentRole !== 'viewer';
                 updateRoleUI();
+                resetInactivityTimer();
                 closeModal('unlockModal');
                 showToast(`Signed in as ${currentUser} (${currentRole})`);
             } else {
@@ -1238,6 +1230,7 @@
             isUnlocked = false;
             currentRole = 'viewer';
             currentUser = '';
+            clearTimeout(inactivityTimer);
             updateRoleUI();
             showToast('Signed out');
         };
