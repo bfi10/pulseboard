@@ -1,4 +1,216 @@
-<!-- Toast Notification -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PulseBoard — DAKboard Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        .dakboard-mode .admin-only { display: none !important; }
+        .dakboard-mode .dakboard-only { display: flex !important; }
+        .dakboard-only { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+    <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white">
+                    <i data-lucide="activity" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h1 class="text-2xl font-extrabold tracking-tight">PulseBoard</h1>
+                        <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                            <span id="syncText">Connecting...</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live DAKboard Tracker &bull; Linked Subsections</p>
+                </div>
+            </div>
+
+            <!-- Live Clock (DAKboard Mode) -->
+            <div class="dakboard-only items-center gap-4 text-right">
+                <div>
+                    <div id="dakClock" class="text-3xl font-extrabold tabular-nums tracking-tight">--:--:--</div>
+                    <div id="dakDate" class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Loading date...</div>
+                </div>
+                <button onclick="exitDakboardMode()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 transition">
+                    Exit Display
+                </button>
+            </div>
+
+            <!-- Controls (Admin Mode) -->
+            <div class="admin-only flex flex-wrap items-center gap-2">
+                <button onclick="openSectionModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                    Add Section
+                </button>
+                <button onclick="exportPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    PDF Report
+                </button>
+                <button onclick="openAutomationModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
+                    <i data-lucide="mail-check" class="w-4 h-4"></i>
+                    Automation
+                </button>
+                <button onclick="enterDakboardMode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
+                    <i data-lucide="monitor" class="w-4 h-4"></i>
+                    DAKboard Mode
+                </button>
+                <button onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 dark:text-rose-300 text-sm font-semibold transition">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    Reset Zero
+                </button>
+                <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 transition" title="Toggle Dark/Light Mode">
+                    <i data-lucide="sun-moon" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Sections Grid -->
+        <main id="sectionsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></main>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-20 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800">
+            <i data-lucide="layers" class="w-12 h-12 mx-auto text-slate-400 mb-3"></i>
+            <h2 class="text-lg font-bold">No sections yet</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">Add your first main section to begin tracking linked numbers.</p>
+            <button onclick="openSectionModal()" class="admin-only inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i> Add Section
+            </button>
+        </div>
+
+        <footer class="mt-10 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div>Schedule: PDF Export on <strong>2nd &amp; 3rd Wednesday at 09:00</strong> &bull; Final PDF <strong>Dec 31</strong> &bull; Reset <strong>Jan 1</strong></div>
+            <div id="lastUpdated">Last updated: —</div>
+        </footer>
+    </div>
+
+    <!-- Add/Edit Section Modal -->
+    <div id="sectionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="sectionModalTitle" class="text-lg font-bold">Add Main Section</h3>
+                <button onclick="closeModal('sectionModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveSection(event)" class="space-y-4">
+                <input type="hidden" id="editSectionId" />
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Section Name</label>
+                    <input id="sectionNameInput" type="text" required placeholder="e.g., Operations" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('sectionModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Section</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit Subsection Modal -->
+    <div id="subModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="subModalTitle" class="text-lg font-bold">Add Subsection</h3>
+                <button onclick="closeModal('subModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveSub(event)" class="space-y-4">
+                <input type="hidden" id="subSectionId" />
+                <input type="hidden" id="editSubId" />
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Subsection Name</label>
+                    <input id="subNameInput" type="text" required placeholder="e.g., Incoming Batch (B)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Starting Number</label>
+                    <input id="subValueInput" type="number" step="any" value="0" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Link to Another Subsection (Optional)</label>
+                    <select id="subLinkTarget" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="">None (Standalone)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Link Mode</label>
+                    <select id="subLinkMode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="add">+ Adds to linked subsection</option>
+                        <option value="subtract">− Subtracts from linked subsection</option>
+                    </select>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    When you add or subtract here, the same change automatically updates the linked subsection.
+                </p>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('subModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Subsection</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reset Modal -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <h3 class="text-lg font-bold text-rose-600 dark:text-rose-400 mb-2">Reset All Counts to Zero?</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">This will set every subsection number back to <strong>0</strong> across all connected devices and your DAKboard. Consider exporting a PDF first.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('resetModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Cancel</button>
+                <button onclick="confirmResetZero()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Yes, Reset to 0</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Automation Modal -->
+    <div id="automationModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold">Automated PDF Email &amp; Jan 1 Reset</h3>
+                <button onclick="closeModal('automationModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-3">
+                Copy this Google Apps Script into <a href="https://script.google.com" target="_blank" class="text-indigo-500 underline">script.google.com</a>, replace <code>YOUR_EMAIL@gmail.com</code>, and add a <strong>Daily time-driven trigger between 9am–10am</strong>. It automatically handles the <strong>2nd &amp; 3rd Wednesday at 09:00</strong>, the <strong>December 31st final PDF</strong>, and the <strong>January 1st reset to zero</strong>.
+            </p>
+            <pre id="appsScriptCode" class="flex-1 overflow-auto p-4 rounded-xl bg-slate-950 text-emerald-300 text-xs leading-relaxed border border-slate-800 font-mono"></pre>
+            <div class="flex justify-end gap-2 mt-4">
+                <button onclick="copyAppsScript()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">
+                    <i data-lucide="copy" class="w-4 h-4"></i> Copy Script
+                </button>
+                <button onclick="closeModal('automationModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xl text-sm font-semibold border border-slate-700/50 dark:border-slate-200">
         <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
         <span id="toastMessage">Saved</span>
@@ -7,7 +219,508 @@
     <!-- Main Application Script -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // Environment Config (Connected to your PulseBoard Firebase project)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDyynFMCshi7NfsfYP3ChXZEOMVyTToLaw",
+            authDomain: "pulseboard-e688e.firebaseapp.com",
+            projectId: "pulseboard-e688e",
+            storageBucket: "pulseboard-e688e.firebasestorage.app",
+            messagingSenderId: "552422508981",
+            appId: "1:552422508981:web:729cc0fbe6561d1898f1fc",
+            measurementId: "G-XZ1DBXL44C"
+        };
+
+        const DOC_PATH = ["pulseboard", "main_state"];
+
+        const DEFAULT_STATE = {
+            updatedAt: new Date().toISOString(),
+            sections: [
+                {
+                    id: "sec_ops",
+                    name: "Inventory & Main Pool",
+                    subsections: [
+                        { id: "sub_a", name: "Main Pool (A)", value: 200, linkTargetId: "", linkMode: "add" },
+                        { id: "sub_b", name: "Incoming Batch (B)", value: 0, linkTargetId: "sub_a", linkMode: "add" },
+                        { id: "sub_c", name: "Damaged / Outgoing (C)", value: 0, linkTargetId: "sub_a", linkMode: "subtract" }
+                    ]
+                },
+                {
+                    id: "sec_field",
+                    name: "Operations",
+                    subsections: [
+                        { id: "sub_d", name: "Active Units", value: 12, linkTargetId: "", linkMode: "add" },
+                        { id: "sub_e", name: "Pending Inspections", value: 4, linkTargetId: "", linkMode: "add" }
+                    ]
+                }
+            ]
+        };
+
+        let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let db = null;
+        let docRef = null;
+        let isRemoteReady = false;
+
+        // UI helpers
+        function setSyncStatus(status, label) {
+            const badge = document.getElementById('syncBadge');
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+            text.textContent = label;
+            badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ";
+            dot.className = "w-2 h-2 rounded-full ";
+            if (status === 'live') {
+                badge.className += "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300";
+                dot.className += "bg-emerald-500";
+            } else if (status === 'offline') {
+                badge.className += "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
+                dot.className += "bg-amber-500";
+            } else {
+                badge.className += "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
+                dot.className += "bg-amber-500 animate-pulse";
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2400);
+        }
+
+        function findSubById(subId) {
+            for (const sec of state.sections) {
+                for (const sub of sec.subsections) {
+                    if (sub.id === subId) return { sec, sub };
+                }
+            }
+            return null;
+        }
+
+        function applyDeltaWithLinks(subId, delta, visited = new Set()) {
+            if (!delta || visited.has(subId)) return;
+            visited.add(subId);
+            const found = findSubById(subId);
+            if (!found) return;
+            const { sub } = found;
+            sub.value = Number(((Number(sub.value) || 0) + delta).toFixed(4));
+            if (sub.linkTargetId) {
+                const factor = sub.linkMode === 'subtract' ? -1 : 1;
+                applyDeltaWithLinks(sub.linkTargetId, delta * factor, visited);
+            }
+        }
+
+        async function persistState(toastMsg) {
+            state.updatedAt = new Date().toISOString();
+            render();
+            if (isRemoteReady && docRef) {
+                try {
+                    await setDoc(docRef, state);
+                    if (toastMsg) showToast(toastMsg);
+                } catch (err) {
+                    console.error("Save error:", err);
+                    setSyncStatus('offline', 'Local only');
+                    showToast('Saved locally (sync error)');
+                }
+            } else {
+                try { localStorage.setItem('pulseboard_state', JSON.stringify(state)); } catch (_) {}
+                if (toastMsg) showToast(toastMsg);
+            }
+        }
+
+        function render() {
+            const grid = document.getElementById('sectionsGrid');
+            const empty = document.getElementById('emptyState');
+            const lastUpdated = document.getElementById('lastUpdated');
+
+            if (state.updatedAt) {
+                const d = new Date(state.updatedAt);
+                lastUpdated.textContent = "Last updated: " + d.toLocaleString();
+            }
+
+            if (!state.sections || state.sections.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+            empty.classList.add('hidden');
+
+            grid.innerHTML = state.sections.map(sec => {
+                const subsHtml = sec.subsections.map(sub => {
+                    const target = sub.linkTargetId ? findSubById(sub.linkTargetId) : null;
+                    const linkBadge = target
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${sub.linkMode === 'subtract' ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'}">
+                            <i data-lucide="link-2" class="w-3 h-3"></i>
+                            ${sub.linkMode === 'subtract' ? '−' : '+'} ${escapeHtml(target.sub.name)}
+                           </span>`
+                        : '';
+
+                    return `
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-semibold text-sm truncate">${escapeHtml(sub.name)}</span>
+                                ${linkBadge}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="adjustSub('${sub.id}', -1)" class="admin-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 dark:hover:bg-rose-600 flex items-center justify-center font-bold text-lg transition" title="Subtract 1">−</button>
+                            <input type="number" step="any" value="${sub.value}" onchange="setSubValue('${sub.id}', this.value)" class="w-24 text-center font-extrabold text-xl tabular-nums py-1.5 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <button onclick="adjustSub('${sub.id}', 1)" class="admin-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-emerald-500 hover:text-white dark:bg-slate-700 dark:hover:bg-emerald-600 flex items-center justify-center font-bold text-lg transition" title="Add 1">+</button>
+                            <button onclick="openSubModal('${sec.id}', '${sub.id}')" class="admin-only p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteSub('${sec.id}', '${sub.id}')" class="admin-only p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Delete">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>`;
+                }).join('');
+
+                return `
+                <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 flex flex-col gap-4">
+                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <h2 class="text-lg font-extrabold tracking-tight">${escapeHtml(sec.name)}</h2>
+                        <div class="admin-only flex items-center gap-1">
+                            <button onclick="openSubModal('${sec.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-xs font-semibold transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Subsection
+                            </button>
+                            <button onclick="openSectionModal('${sec.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Rename Section">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteSection('${sec.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Delete Section">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2.5">
+                        ${subsHtml || '<p class="text-sm text-slate-400 py-3 text-center">No subsections yet.</p>'}
+                    </div>
+                </section>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        // Global handlers
+        window.adjustSub = (subId, delta) => {
+            applyDeltaWithLinks(subId, Number(delta));
+            persistState();
+        };
+
+        window.setSubValue = (subId, newVal) => {
+            const found = findSubById(subId);
+            if (!found) return;
+            const parsed = Number(newVal);
+            if (isNaN(parsed)) { render(); return; }
+            const oldVal = Number(found.sub.value) || 0;
+            const delta = parsed - oldVal;
+            if (delta !== 0) {
+                applyDeltaWithLinks(subId, delta);
+                persistState('Updated');
+            }
+        };
+
+        window.openSectionModal = (secId = '') => {
+            document.getElementById('editSectionId').value = secId;
+            const sec = state.sections.find(s => s.id === secId);
+            document.getElementById('sectionModalTitle').textContent = sec ? 'Rename Section' : 'Add Main Section';
+            document.getElementById('sectionNameInput').value = sec ? sec.name : '';
+            document.getElementById('sectionModal').classList.remove('hidden');
+            document.getElementById('sectionModal').classList.add('flex');
+        };
+
+        window.saveSection = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editSectionId').value;
+            const name = document.getElementById('sectionNameInput').value.trim();
+            if (!name) return;
+            if (id) {
+                const sec = state.sections.find(s => s.id === id);
+                if (sec) sec.name = name;
+            } else {
+                state.sections.push({ id: 'sec_' + Date.now(), name, subsections: [] });
+            }
+            closeModal('sectionModal');
+            persistState('Section saved');
+        };
+
+        window.deleteSection = (secId) => {
+            if (!confirm('Delete this section and all its subsections?')) return;
+            state.sections = state.sections.filter(s => s.id !== secId);
+            persistState('Section deleted');
+        };
+
+        window.openSubModal = (secId, subId = '') => {
+            document.getElementById('subSectionId').value = secId;
+            document.getElementById('editSubId').value = subId;
+            const sec = state.sections.find(s => s.id === secId);
+            const sub = sec ? sec.subsections.find(x => x.id === subId) : null;
+
+            document.getElementById('subModalTitle').textContent = sub ? 'Edit Subsection' : 'Add Subsection';
+            document.getElementById('subNameInput').value = sub ? sub.name : '';
+            document.getElementById('subValueInput').value = sub ? sub.value : 0;
+            document.getElementById('subLinkMode').value = sub ? (sub.linkMode || 'add') : 'add';
+
+            const select = document.getElementById('subLinkTarget');
+            select.innerHTML = '<option value="">None (Standalone)</option>';
+            for (const s of state.sections) {
+                for (const item of s.subsections) {
+                    if (item.id === subId) continue;
+                    const opt = document.createElement('option');
+                    opt.value = item.id;
+                    opt.textContent = `${s.name} → ${item.name}`;
+                    select.appendChild(opt);
+                }
+            }
+            select.value = sub ? (sub.linkTargetId || '') : '';
+
+            document.getElementById('subModal').classList.remove('hidden');
+            document.getElementById('subModal').classList.add('flex');
+        };
+
+        window.saveSub = (e) => {
+            e.preventDefault();
+            const secId = document.getElementById('subSectionId').value;
+            const subId = document.getElementById('editSubId').value;
+            const name = document.getElementById('subNameInput').value.trim();
+            const value = Number(document.getElementById('subValueInput').value) || 0;
+            const linkTargetId = document.getElementById('subLinkTarget').value;
+            const linkMode = document.getElementById('subLinkMode').value;
+
+            const sec = state.sections.find(s => s.id === secId);
+            if (!sec || !name) return;
+
+            if (subId) {
+                const sub = sec.subsections.find(x => x.id === subId);
+                if (sub) {
+                    sub.name = name;
+                    sub.value = value;
+                    sub.linkTargetId = linkTargetId;
+                    sub.linkMode = linkMode;
+                }
+            } else {
+                sec.subsections.push({
+                    id: 'sub_' + Date.now(),
+                    name, value, linkTargetId, linkMode
+                });
+            }
+            closeModal('subModal');
+            persistState('Subsection saved');
+        };
+
+        window.deleteSub = (secId, subId) => {
+            const sec = state.sections.find(s => s.id === secId);
+            if (!sec) return;
+            sec.subsections = sec.subsections.filter(x => x.id !== subId);
+            // Clear any links pointing to this deleted subsection
+            for (const s of state.sections) {
+                for (const item of s.subsections) {
+                    if (item.linkTargetId === subId) item.linkTargetId = '';
+                }
+            }
+            persistState('Subsection deleted');
+        };
+
+        window.openResetModal = () => {
+            document.getElementById('resetModal').classList.remove('hidden');
+            document.getElementById('resetModal').classList.add('flex');
+        };
+
+        window.confirmResetZero = () => {
+            for (const sec of state.sections) {
+                for (const sub of sec.subsections) {
+                    sub.value = 0;
+                }
+            }
+            closeModal('resetModal');
+            persistState('All counts reset to 0');
+        };
+
+        window.openAutomationModal = () => {
+            const script = `// Paste into https://script.google.com and set a Daily trigger (9am-10am)
+const PROJECT_ID = "${firebaseConfig.projectId}";
+const RECIPIENT_EMAIL = "YOUR_EMAIL@gmail.com";
+
+function dailyScheduler() {
+  const now = new Date();
+  const month = now.getMonth(); // 0 = Jan, 11 = Dec
+  const date = now.getDate();
+  const day = now.getDay(); // 3 = Wednesday
+
+  // Jan 1st: Reset all totals to 0
+  if (month === 0 && date === 1) {
+    resetAllToZero();
+    return;
+  }
+
+  // Dec 31st: Final PDF Export
+  if (month === 11 && date === 31) {
+    sendPdfReport("PulseBoard Year-End Final Report");
+    return;
+  }
+
+  // 2nd and 3rd Wednesday of the month
+  const weekOfMonth = Math.ceil(date / 7);
+  if (day === 3 && (weekOfMonth === 2 || weekOfMonth === 3)) {
+    sendPdfReport("PulseBoard Scheduled Report");
+  }
+}
+
+function sendPdfReport(subject) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/pulseboard/main_state";
+  const res = JSON.parse(UrlFetchApp.fetch(url).getContentText());
+  const sections = (res.fields.sections.arrayValue.values || []).map(s => {
+    const f = s.mapValue.fields;
+    const subs = ((f.subsections.arrayValue && f.subsections.arrayValue.values) || []).map(x => ({
+      name: x.mapValue.fields.name.stringValue,
+      value: x.mapValue.fields.value.integerValue || x.mapValue.fields.value.doubleValue || 0
+    }));
+    return { name: f.name.stringValue, subs };
+  });
+
+  let html = "<h2>" + subject + "</h2><p>Date: " + new Date().toLocaleString() + "</p>";
+  sections.forEach(s => {
+    html += "<h3>" + s.name + "</h3><ul>";
+    s.subs.forEach(sub => { html += "<li><strong>" + sub.name + ":</strong> " + sub.value + "</li>"; });
+    html += "</ul>";
+  });
+
+  const blob = Utilities.newBlob(html, "text/html", "report.html").getAs("application/pdf").setName("PulseBoard_Report.pdf");
+  MailApp.sendEmail({ to: RECIPIENT_EMAIL, subject: subject, body: "Attached is your automated PulseBoard PDF report.", attachments: [blob] });
+}
+
+function resetAllToZero() {
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/pulseboard/main_state";
+  const doc = JSON.parse(UrlFetchApp.fetch(url).getContentText());
+  const sections = doc.fields.sections.arrayValue.values || [];
+  sections.forEach(s => {
+    const subs = (s.mapValue.fields.subsections.arrayValue && s.mapValue.fields.subsections.arrayValue.values) || [];
+    subs.forEach(x => { x.mapValue.fields.value = { integerValue: "0" }; });
+  });
+  UrlFetchApp.fetch(url, { method: "patch", contentType: "application/json", payload: JSON.stringify({ fields: doc.fields }) });
+}`;
+            document.getElementById('appsScriptCode').textContent = script;
+            document.getElementById('automationModal').classList.remove('hidden');
+            document.getElementById('automationModal').classList.add('flex');
+        };
+
+        window.copyAppsScript = () => {
+            const text = document.getElementById('appsScriptCode').textContent;
+            navigator.clipboard.writeText(text).then(() => showToast('Script copied!'));
+        };
+
+        window.exportPDF = () => {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            pdf.setFontSize(18);
+            pdf.text("PulseBoard Report", 14, 18);
+            pdf.setFontSize(10);
+            pdf.setTextColor(100);
+            pdf.text("Generated: " + new Date().toLocaleString(), 14, 25);
+
+            const rows = [];
+            for (const sec of state.sections) {
+                for (const sub of sec.subsections) {
+                    const target = sub.linkTargetId ? findSubById(sub.linkTargetId) : null;
+                    const note = target ? `${sub.linkMode === 'subtract' ? '−' : '+'} linked to ${target.sub.name}` : 'Standalone';
+                    rows.push([sec.name, sub.name, String(sub.value), note]);
+                }
+            }
+
+            pdf.autoTable({
+                startY: 32,
+                head: [['Section', 'Subsection', 'Value', 'Link']],
+                body: rows,
+                theme: 'striped',
+                headStyles: { fillColor: [79, 70, 229] }
+            });
+
+            pdf.save(`PulseBoard_${new Date().toISOString().slice(0, 10)}.pdf`);
+            showToast('PDF downloaded');
+        };
+
+        window.closeModal = (id) => {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        };
+
+        window.toggleTheme = () => {
+            document.documentElement.classList.toggle('dark');
+        };
+
+        window.enterDakboardMode = () => {
+            document.body.classList.add('dakboard-mode');
+            updateClock();
+        };
+
+        window.exitDakboardMode = () => {
+            document.body.classList.remove('dakboard-mode');
+        };
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('dakClock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('dakDate').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        }
+        setInterval(updateClock, 1000);
+
+        // Check URL param ?mode=dakboard
+        if (new URLSearchParams(window.location.search).get('mode') === 'dakboard') {
+            document.body.classList.add('dakboard-mode');
+            updateClock();
+        }
+
+        // Initial render from local fallback while connecting
+        try {
+            const cached = localStorage.getItem('pulseboard_state');
+            if (cached) state = JSON.parse(cached);
+        } catch (_) {}
+        render();
+
+        // Connect to Firebase
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                await signInAnonymously(auth);
+                db = getFirestore(app);
+                docRef = doc(db, DOC_PATH[0], DOC_PATH[1]);
+
+                onSnapshot(docRef, (snap) => {
+                    isRemoteReady = true;
+                    setSyncStatus('live', 'Synced live');
+                    if (snap.exists()) {
+                        state = snap.data();
+                        render();
+                    } else {
+                        setDoc(docRef, state);
+                    }
+                }, (err) => {
+                    console.error("Firestore listener error:", err);
+                    setSyncStatus('offline', 'Local only');
+                });
+            } catch (err) {
+                console.error("Firebase init error:", err);
+                setSyncStatus('offline', 'Local only');
+            }
+        }
+
+        initFirebase();
+    </script>
+</body>
+</html>
