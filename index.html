@@ -31,7 +31,7 @@
         .dakboard-mode #mainFooter { display: none !important; }
         .dakboard-mode .dakboard-only { display: flex !important; }
         .dakboard-mode #dakboardBar { display: flex !important; }
-        .dakboard-mode #app { padding-top: 0.75rem !important; padding-bottom: 2rem !important; }
+        .dakboard-mode #app { padding-top: 3.5rem !important; padding-bottom: 2rem !important; }
         .dakboard-only { display: none; }
         .locked-mode .edit-only { display: none !important; }
         .locked-mode .admin-action { display: none !important; }
@@ -46,8 +46,8 @@
     </style>
 </head>
 <body class="locked-mode bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
-    <!-- Minimal DAKboard-only Top Bar -->
-    <div id="dakboardBar" class="hidden sticky top-0 z-30 items-center justify-between px-4 py-2.5 bg-slate-900/95 text-slate-100 backdrop-blur border-b border-slate-800 shadow-sm">
+    <!-- Minimal DAKboard-only Frozen Top Bar -->
+    <div id="dakboardBar" class="hidden fixed top-0 left-0 right-0 z-40 items-center justify-between px-4 py-2.5 bg-slate-900/95 text-slate-100 backdrop-blur border-b border-slate-800 shadow-md">
         <span id="dakSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/40 text-amber-300">
             <span id="dakSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
             <span id="dakSyncText">Connecting...</span>
@@ -89,6 +89,10 @@
                     Sign In
                 </button>
                 <span id="currentUserBadge" class="edit-only inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800/60"></span>
+                <button onclick="openPasscodeModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Change My Passcode">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    My Passcode
+                </button>
                 <button onclick="lockDashboard()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Sign out & lock editing">
                     <i data-lucide="log-out" class="w-4 h-4 text-emerald-500"></i>
                     Sign Out
@@ -787,7 +791,7 @@
         };
 
         window.openPasscodeModal = () => {
-            if (!requireAdmin()) return;
+            if (!requireCanEditNumbers()) return;
             document.getElementById('newPasscodeInput').value = '';
             document.getElementById('passcodeModal').classList.remove('hidden');
             document.getElementById('passcodeModal').classList.add('flex');
@@ -795,10 +799,18 @@
 
         window.saveNewPasscode = (e) => {
             e.preventDefault();
+            if (!requireCanEditNumbers()) return;
             const newPass = document.getElementById('newPasscodeInput').value.trim();
             if (newPass.length < 4) return;
-            state.passcode = newPass;
-            logAudit('Changed admin passcode');
+            const users = ensureUsersList();
+            const me = users.find(u => u.username.toLowerCase() === currentUser.toLowerCase());
+            if (me) {
+                me.passcode = newPass;
+            }
+            if (currentRole === 'admin') {
+                state.passcode = newPass;
+            }
+            logAudit(`Changed own passcode`, `User: ${currentUser}`);
             closeModal('passcodeModal');
             persistState('Passcode updated');
         };
@@ -1239,10 +1251,9 @@ function resetAllToZero() {
         let autoScrollPausedUntil = 0;
         let autoScrollDir = 1;
         let autoScrollPos = 0;
-        let isAutoScrolling = false;
         const AUTO_SCROLL_SPEED = 0.45; // px/frame (~27px/sec)
         const AUTO_SCROLL_PAUSE_MS = 2500;
-        const AUTO_SCROLL_USER_PAUSE_MS = 7000; // Hold for 7s on user interaction
+        const AUTO_SCROLL_USER_PAUSE_MS = 7000; // Hold for 7s after last user input
 
         function pauseAutoScrollForUser() {
             if (!document.body.classList.contains('dakboard-mode')) return;
@@ -1250,17 +1261,10 @@ function resetAllToZero() {
             autoScrollPausedUntil = performance.now() + AUTO_SCROLL_USER_PAUSE_MS;
         }
 
-        // Allow free movement when the user scrolls, touches, clicks, or uses arrow/page keys
+        // Only pause on genuine user input so programmatic scrolling never cancels itself
         ['wheel', 'touchstart', 'touchmove', 'mousedown', 'pointerdown', 'keydown'].forEach(evt => {
             window.addEventListener(evt, pauseAutoScrollForUser, { passive: true });
         });
-
-        window.addEventListener('scroll', () => {
-            if (!document.body.classList.contains('dakboard-mode')) return;
-            if (!isAutoScrolling) {
-                pauseAutoScrollForUser();
-            }
-        }, { passive: true });
 
         function autoScrollStep(now) {
             if (!document.body.classList.contains('dakboard-mode')) {
@@ -1280,9 +1284,7 @@ function resetAllToZero() {
                         autoScrollDir = 1;
                         autoScrollPausedUntil = now + AUTO_SCROLL_PAUSE_MS;
                     }
-                    isAutoScrolling = true;
-                    window.scrollTo(0, autoScrollPos);
-                    isAutoScrolling = false;
+                    window.scrollTo({ top: autoScrollPos, behavior: 'auto' });
                 } else {
                     // Keep position synced while user moves freely
                     autoScrollPos = window.scrollY || 0;
