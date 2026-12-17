@@ -29,9 +29,13 @@
         .dakboard-mode .admin-only { display: none !important; }
         .dakboard-mode .dakboard-only { display: flex !important; }
         .dakboard-only { display: none; }
+        .locked-mode .edit-only { display: none !important; }
+        .locked-mode .locked-only { display: inline-flex !important; }
+        .locked-only { display: none; }
+        .locked-mode input.sub-val-input { pointer-events: none; border-color: transparent; background: transparent; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+<body class="locked-mode bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
     <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Header -->
         <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
@@ -72,7 +76,15 @@
 
             <!-- Controls (Admin Mode) -->
             <div class="admin-only flex flex-wrap items-center gap-2">
-                <button onclick="openSectionModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+                <button onclick="openUnlockModal()" class="locked-only items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    Unlock to Edit
+                </button>
+                <button onclick="lockDashboard()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Lock editing">
+                    <i data-lucide="lock-open" class="w-4 h-4 text-emerald-500"></i>
+                    Lock
+                </button>
+                <button onclick="openSectionModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
                     <i data-lucide="folder-plus" class="w-4 h-4"></i>
                     Add Section
                 </button>
@@ -80,15 +92,23 @@
                     <i data-lucide="file-down" class="w-4 h-4"></i>
                     PDF Report
                 </button>
-                <button onclick="openAutomationModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
+                <button onclick="openAutomationModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
                     <i data-lucide="mail-check" class="w-4 h-4"></i>
                     Automation
+                </button>
+                <button onclick="openPasscodeModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Change Passcode">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    Passcode
                 </button>
                 <button onclick="enterDakboardMode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition">
                     <i data-lucide="monitor" class="w-4 h-4"></i>
                     DAKboard Mode
                 </button>
-                <button onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 dark:text-rose-300 text-sm font-semibold transition">
+                <button onclick="copyDakboardLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition" title="Copy URL with ?mode=dakboard">
+                    <i data-lucide="link" class="w-4 h-4"></i>
+                    Copy DAKboard Link
+                </button>
+                <button onclick="openResetModal()" class="edit-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 dark:text-rose-300 text-sm font-semibold transition">
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                     Reset Zero
                 </button>
@@ -132,6 +152,11 @@
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Section Name</label>
                     <input id="sectionNameInput" type="text" required placeholder="e.g., Operations" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Section Color</label>
+                    <input type="hidden" id="sectionColorInput" value="slate" />
+                    <div id="sectionColorPicker" class="flex flex-wrap gap-2"></div>
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closeModal('sectionModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">Cancel</button>
                     <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Section</button>
@@ -159,6 +184,11 @@
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Starting Number</label>
                     <input id="subValueInput" type="number" step="any" value="0" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Subsection Color</label>
+                    <input type="hidden" id="subColorInput" value="slate" />
+                    <div id="subColorPicker" class="flex flex-wrap gap-2"></div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Link to Other Subsections (Optional)</label>
@@ -209,6 +239,50 @@
         </div>
     </div>
 
+    <!-- Unlock Passcode Modal -->
+    <div id="unlockModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="lock" class="w-5 h-5 text-amber-500"></i> Enter Passcode</h3>
+                <button onclick="closeModal('unlockModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Enter the admin passcode to add, edit, or change numbers.</p>
+            <form onsubmit="submitUnlock(event)" class="space-y-4">
+                <input id="unlockInput" type="password" inputmode="numeric" required placeholder="Enter passcode" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <p id="unlockError" class="hidden text-xs font-semibold text-rose-500 text-center">Incorrect passcode. Please try again.</p>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('unlockModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Unlock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Passcode Modal -->
+    <div id="passcodeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="key-round" class="w-5 h-5 text-indigo-500"></i> Change Passcode</h3>
+                <button onclick="closeModal('passcodeModal')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">This passcode is synced to your database so it protects editing from all computers.</p>
+            <form onsubmit="saveNewPasscode(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">New Passcode</label>
+                    <input id="newPasscodeInput" type="password" required minlength="4" placeholder="At least 4 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('passcodeModal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-200 dark:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Passcode</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xl text-sm font-semibold border border-slate-700/50 dark:border-slate-200">
         <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
@@ -233,24 +307,38 @@
 
         const DOC_PATH = ["pulseboard", "main_state"];
 
+        const COLOR_PALETTE = {
+            slate:   { label: 'Default', swatch: 'bg-slate-400',   section: 'border-slate-200 dark:border-slate-800',       header: '',                                    sub: 'border-slate-200/80 dark:border-slate-700/60 bg-slate-50 dark:bg-slate-800/60' },
+            blue:    { label: 'Blue',    swatch: 'bg-blue-500',    section: 'border-blue-400 dark:border-blue-500/70',      header: 'text-blue-700 dark:text-blue-300',    sub: 'border-l-4 border-l-blue-500 border-blue-200/80 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30' },
+            indigo:  { label: 'Indigo',  swatch: 'bg-indigo-500',  section: 'border-indigo-400 dark:border-indigo-500/70',  header: 'text-indigo-700 dark:text-indigo-300', sub: 'border-l-4 border-l-indigo-500 border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/30' },
+            emerald: { label: 'Green',   swatch: 'bg-emerald-500', section: 'border-emerald-400 dark:border-emerald-500/70', header: 'text-emerald-700 dark:text-emerald-300', sub: 'border-l-4 border-l-emerald-500 border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30' },
+            amber:   { label: 'Amber',   swatch: 'bg-amber-500',   section: 'border-amber-400 dark:border-amber-500/70',    header: 'text-amber-700 dark:text-amber-300',  sub: 'border-l-4 border-l-amber-500 border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30' },
+            rose:    { label: 'Red',     swatch: 'bg-rose-500',    section: 'border-rose-400 dark:border-rose-500/70',      header: 'text-rose-700 dark:text-rose-300',    sub: 'border-l-4 border-l-rose-500 border-rose-200/80 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30' },
+            purple:  { label: 'Purple',  swatch: 'bg-purple-500',  section: 'border-purple-400 dark:border-purple-500/70',  header: 'text-purple-700 dark:text-purple-300', sub: 'border-l-4 border-l-purple-500 border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-purple-950/30' },
+            cyan:    { label: 'Cyan',    swatch: 'bg-cyan-500',    section: 'border-cyan-400 dark:border-cyan-500/70',      header: 'text-cyan-700 dark:text-cyan-300',    sub: 'border-l-4 border-l-cyan-500 border-cyan-200/80 dark:border-cyan-800/60 bg-cyan-50/70 dark:bg-cyan-950/30' }
+        };
+
         const DEFAULT_STATE = {
             updatedAt: new Date().toISOString(),
+            passcode: "1234",
             sections: [
                 {
                     id: "sec_ops",
                     name: "Inventory & Main Pool",
+                    color: "blue",
                     subsections: [
-                        { id: "sub_a", name: "Main Pool (A)", value: 200, links: [] },
-                        { id: "sub_b", name: "Incoming Batch (B)", value: 0, links: [{ targetId: "sub_a", mode: "add" }] },
-                        { id: "sub_c", name: "Damaged / Outgoing (C)", value: 0, links: [{ targetId: "sub_a", mode: "subtract" }] }
+                        { id: "sub_a", name: "Main Pool (A)", value: 200, color: "indigo", links: [] },
+                        { id: "sub_b", name: "Incoming Batch (B)", value: 0, color: "emerald", links: [{ targetId: "sub_a", mode: "add" }] },
+                        { id: "sub_c", name: "Damaged / Outgoing (C)", value: 0, color: "rose", links: [{ targetId: "sub_a", mode: "subtract" }] }
                     ]
                 },
                 {
                     id: "sec_field",
                     name: "Operations",
+                    color: "slate",
                     subsections: [
-                        { id: "sub_d", name: "Active Units", value: 12, links: [] },
-                        { id: "sub_e", name: "Pending Inspections", value: 4, links: [] }
+                        { id: "sub_d", name: "Active Units", value: 12, color: "cyan", links: [] },
+                        { id: "sub_e", name: "Pending Inspections", value: 4, color: "amber", links: [] }
                     ]
                 }
             ]
@@ -260,6 +348,22 @@
         let db = null;
         let docRef = null;
         let isRemoteReady = false;
+        let isUnlocked = false;
+
+        function renderColorPicker(containerId, hiddenInputId, selectedColor = 'slate') {
+            const container = document.getElementById(containerId);
+            const input = document.getElementById(hiddenInputId);
+            if (!container || !input) return;
+            input.value = COLOR_PALETTE[selectedColor] ? selectedColor : 'slate';
+            container.innerHTML = Object.entries(COLOR_PALETTE).map(([key, c]) => {
+                const active = key === input.value ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100';
+                return `<button type="button" onclick="selectColor('${containerId}', '${hiddenInputId}', '${key}')" class="w-7 h-7 rounded-full ${c.swatch} ${active} transition" title="${c.label}"></button>`;
+            }).join('');
+        }
+
+        window.selectColor = (containerId, hiddenInputId, colorKey) => {
+            renderColorPicker(containerId, hiddenInputId, colorKey);
+        };
 
         function setSyncStatus(status, text) {
             const badge = document.getElementById('syncBadge');
@@ -372,36 +476,41 @@
                     }).join('');
 
                     return `
-                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).sub}">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).swatch}"></span>
                                 <span class="font-semibold text-sm truncate">${escapeHtml(sub.name)}</span>
                                 ${linkBadge}
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button onclick="adjustSub('${sub.id}', -1)" class="admin-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 dark:hover:bg-rose-600 flex items-center justify-center font-bold text-lg transition" title="Subtract 1">−</button>
-                            <input type="number" step="any" value="${sub.value}" onchange="setSubValue('${sub.id}', this.value)" class="w-24 text-center font-extrabold text-xl tabular-nums py-1.5 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                            <button onclick="adjustSub('${sub.id}', 1)" class="admin-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-emerald-500 hover:text-white dark:bg-slate-700 dark:hover:bg-emerald-600 flex items-center justify-center font-bold text-lg transition" title="Add 1">+</button>
-                            <button onclick="openSubModal('${sec.id}', '${sub.id}')" class="admin-only p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit">
+                            <button onclick="adjustSub('${sub.id}', -1)" class="admin-only edit-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 dark:hover:bg-rose-600 flex items-center justify-center font-bold text-lg transition" title="Subtract 1">−</button>
+                            <input type="number" step="any" value="${sub.value}" onchange="setSubValue('${sub.id}', this.value)" class="sub-val-input w-24 text-center font-extrabold text-xl tabular-nums py-1.5 px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <button onclick="adjustSub('${sub.id}', 1)" class="admin-only edit-only w-9 h-9 rounded-xl bg-slate-200 hover:bg-emerald-500 hover:text-white dark:bg-slate-700 dark:hover:bg-emerald-600 flex items-center justify-center font-bold text-lg transition" title="Add 1">+</button>
+                            <button onclick="openSubModal('${sec.id}', '${sub.id}')" class="admin-only edit-only p-2 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit">
                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                             </button>
-                            <button onclick="deleteSub('${sec.id}', '${sub.id}')" class="admin-only p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Delete">
+                            <button onclick="deleteSub('${sec.id}', '${sub.id}')" class="admin-only edit-only p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Delete">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
                         </div>
                     </div>`;
                 }).join('');
 
+                const secTheme = COLOR_PALETTE[sec.color] || COLOR_PALETTE.slate;
                 return `
-                <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 flex flex-col gap-4">
+                <section class="rounded-3xl bg-white dark:bg-slate-900 border-2 ${secTheme.section} shadow-sm p-5 flex flex-col gap-4">
                     <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                        <h2 class="text-lg font-extrabold tracking-tight">${escapeHtml(sec.name)}</h2>
-                        <div class="admin-only flex items-center gap-1">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full ${secTheme.swatch}"></span>
+                            <h2 class="text-lg font-extrabold tracking-tight ${secTheme.header}">${escapeHtml(sec.name)}</h2>
+                        </div>
+                        <div class="admin-only edit-only flex items-center gap-1">
                             <button onclick="openSubModal('${sec.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-xs font-semibold transition">
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> Subsection
                             </button>
-                            <button onclick="openSectionModal('${sec.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Rename Section">
+                            <button onclick="openSectionModal('${sec.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Edit Section">
                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                             </button>
                             <button onclick="deleteSection('${sec.id}')" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Delete Section">
@@ -425,12 +534,66 @@
         }
 
         // Global handlers
+        function requireUnlocked() {
+            if (!isUnlocked) {
+                openUnlockModal();
+                return false;
+            }
+            return true;
+        }
+
+        window.openUnlockModal = () => {
+            document.getElementById('unlockInput').value = '';
+            document.getElementById('unlockError').classList.add('hidden');
+            document.getElementById('unlockModal').classList.remove('hidden');
+            document.getElementById('unlockModal').classList.add('flex');
+            setTimeout(() => document.getElementById('unlockInput').focus(), 50);
+        };
+
+        window.submitUnlock = (e) => {
+            e.preventDefault();
+            const entered = document.getElementById('unlockInput').value;
+            const currentPass = state.passcode || "1234";
+            if (entered === currentPass) {
+                isUnlocked = true;
+                document.body.classList.remove('locked-mode');
+                closeModal('unlockModal');
+                showToast('Editing unlocked');
+            } else {
+                document.getElementById('unlockError').classList.remove('hidden');
+            }
+        };
+
+        window.lockDashboard = () => {
+            isUnlocked = false;
+            document.body.classList.add('locked-mode');
+            showToast('Dashboard locked');
+        };
+
+        window.openPasscodeModal = () => {
+            if (!requireUnlocked()) return;
+            document.getElementById('newPasscodeInput').value = '';
+            document.getElementById('passcodeModal').classList.remove('hidden');
+            document.getElementById('passcodeModal').classList.add('flex');
+        };
+
+        window.saveNewPasscode = (e) => {
+            e.preventDefault();
+            const newPass = document.getElementById('newPasscodeInput').value.trim();
+            if (newPass.length < 4) return;
+            state.passcode = newPass;
+            closeModal('passcodeModal');
+            persistState('Passcode updated');
+        };
+
         window.adjustSub = (subId, delta) => {
+            if (!requireUnlocked()) return;
             applyDeltaWithLinks(subId, Number(delta));
             persistState();
         };
 
         window.setSubValue = (subId, newVal) => {
+            if (!requireUnlocked()) { render(); return; }
             const found = findSubById(subId);
             if (!found) return;
             const parsed = Number(newVal);
@@ -444,36 +607,45 @@
         };
 
         window.openSectionModal = (secId = '') => {
+            if (!requireUnlocked()) return;
             document.getElementById('editSectionId').value = secId;
             const sec = state.sections.find(s => s.id === secId);
-            document.getElementById('sectionModalTitle').textContent = sec ? 'Rename Section' : 'Add Main Section';
+            document.getElementById('sectionModalTitle').textContent = sec ? 'Edit Section' : 'Add Main Section';
             document.getElementById('sectionNameInput').value = sec ? sec.name : '';
+            renderColorPicker('sectionColorPicker', 'sectionColorInput', sec?.color || 'slate');
             document.getElementById('sectionModal').classList.remove('hidden');
             document.getElementById('sectionModal').classList.add('flex');
         };
 
         window.saveSection = (e) => {
             e.preventDefault();
+            if (!requireUnlocked()) return;
             const id = document.getElementById('editSectionId').value;
             const name = document.getElementById('sectionNameInput').value.trim();
+            const color = document.getElementById('sectionColorInput').value || 'slate';
             if (!name) return;
             if (id) {
                 const sec = state.sections.find(s => s.id === id);
-                if (sec) sec.name = name;
+                if (sec) {
+                    sec.name = name;
+                    sec.color = color;
+                }
             } else {
-                state.sections.push({ id: 'sec_' + Date.now(), name, subsections: [] });
+                state.sections.push({ id: 'sec_' + Date.now(), name, color, subsections: [] });
             }
             closeModal('sectionModal');
             persistState('Section saved');
         };
 
         window.deleteSection = (secId) => {
+            if (!requireUnlocked()) return;
             if (!confirm('Delete this section and all its subsections?')) return;
             state.sections = state.sections.filter(s => s.id !== secId);
             persistState('Section deleted');
         };
 
         window.openSubModal = (secId, subId = '') => {
+            if (!requireUnlocked()) return;
             document.getElementById('subSectionId').value = secId;
             document.getElementById('editSubId').value = subId;
             const sec = state.sections.find(s => s.id === secId);
@@ -482,24 +654,23 @@
             document.getElementById('subModalTitle').textContent = sub ? 'Edit Subsection' : 'Add Subsection';
             document.getElementById('subNameInput').value = sub ? sub.name : '';
             document.getElementById('subValueInput').value = sub ? sub.value : 0;
+            renderColorPicker('subColorPicker', 'subColorInput', sub?.color || 'slate');
 
-            const existingLinks = sub ? getSubLinks(sub) : [];
-            const linkMap = new Map(existingLinks.map(l => [l.targetId, l.mode || 'add']));
-
+            const existingLinks = new Map(getSubLinks(sub || {}).map(l => [l.targetId, l.mode || 'add']));
             const listEl = document.getElementById('subLinksList');
             const options = [];
             for (const s of state.sections) {
                 for (const item of s.subsections) {
                     if (item.id === subId) continue;
-                    const checked = linkMap.has(item.id);
-                    const mode = linkMap.get(item.id) || 'add';
+                    const checked = existingLinks.has(item.id) ? 'checked' : '';
+                    const mode = existingLinks.get(item.id) || 'add';
                     options.push(`
                         <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                            <label class="flex items-center gap-2 text-xs font-medium cursor-pointer flex-1 min-w-0">
-                                <input type="checkbox" class="sub-link-check w-4 h-4 rounded accent-indigo-600" data-target-id="${item.id}" ${checked ? 'checked' : ''} />
-                                <span class="truncate">${escapeHtml(s.name)} &rarr; ${escapeHtml(item.name)}</span>
+                            <label class="flex items-center gap-2 text-xs font-medium flex-1 min-w-0 cursor-pointer">
+                                <input type="checkbox" class="sub-link-check rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" data-target-id="${item.id}" ${checked} />
+                                <span class="truncate">${escapeHtml(s.name)} &rarr; <strong>${escapeHtml(item.name)}</strong></span>
                             </label>
-                            <select class="sub-link-mode text-xs font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" data-target-id="${item.id}">
+                            <select class="sub-link-mode text-xs rounded-lg px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" data-target-id="${item.id}">
                                 <option value="add" ${mode === 'add' ? 'selected' : ''}>+ Add</option>
                                 <option value="subtract" ${mode === 'subtract' ? 'selected' : ''}>− Sub</option>
                             </select>
@@ -507,7 +678,7 @@
                     `);
                 }
             }
-            listEl.innerHTML = options.length ? options.join('') : '<p class="text-xs text-slate-400 text-center py-2">No other subsections available to link.</p>';
+            listEl.innerHTML = options.length ? options.join('') : '<p class="text-xs text-slate-500 text-center py-2">No other subsections available to link.</p>';
 
             document.getElementById('subModal').classList.remove('hidden');
             document.getElementById('subModal').classList.add('flex');
@@ -515,10 +686,12 @@
 
         window.saveSub = (e) => {
             e.preventDefault();
+            if (!requireUnlocked()) return;
             const secId = document.getElementById('subSectionId').value;
             const subId = document.getElementById('editSubId').value;
             const name = document.getElementById('subNameInput').value.trim();
             const value = Number(document.getElementById('subValueInput').value) || 0;
+            const color = document.getElementById('subColorInput').value || 'slate';
 
             const links = [];
             document.querySelectorAll('#subLinksList .sub-link-check:checked').forEach(cb => {
@@ -535,6 +708,7 @@
                 if (sub) {
                     sub.name = name;
                     sub.value = value;
+                    sub.color = color;
                     sub.links = links;
                     delete sub.linkTargetId;
                     delete sub.linkMode;
@@ -542,7 +716,7 @@
             } else {
                 sec.subsections.push({
                     id: 'sub_' + Date.now(),
-                    name, value, links
+                    name, value, color, links
                 });
             }
             closeModal('subModal');
@@ -550,6 +724,7 @@
         };
 
         window.deleteSub = (secId, subId) => {
+            if (!requireUnlocked()) return;
             const sec = state.sections.find(s => s.id === secId);
             if (!sec) return;
             sec.subsections = sec.subsections.filter(x => x.id !== subId);
@@ -565,11 +740,13 @@
         };
 
         window.openResetModal = () => {
+            if (!requireUnlocked()) return;
             document.getElementById('resetModal').classList.remove('hidden');
             document.getElementById('resetModal').classList.add('flex');
         };
 
         window.confirmResetZero = () => {
+            if (!requireUnlocked()) return;
             for (const sec of state.sections) {
                 for (const sub of sec.subsections) {
                     sub.value = 0;
@@ -703,6 +880,28 @@ function resetAllToZero() {
 
         window.exitDakboardMode = () => {
             document.body.classList.remove('dakboard-mode');
+        };
+
+        window.copyDakboardLink = () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'dakboard');
+            const text = url.toString();
+            const fallbackCopy = () => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (_) {}
+                document.body.removeChild(ta);
+                showToast('DAKboard link copied!');
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast('DAKboard link copied!')).catch(fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
         };
 
         function updateClock() {
