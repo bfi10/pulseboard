@@ -22,12 +22,16 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-y: auto; }
         input[type=number]::-webkit-inner-spin-button,
         input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         input[type=number] { -moz-appearance: textfield; }
-        .dakboard-mode .admin-only { display: none !important; }
+        .dakboard-mode .admin-only,
+        .dakboard-mode #mainHeader,
+        .dakboard-mode #mainFooter { display: none !important; }
         .dakboard-mode .dakboard-only { display: flex !important; }
+        .dakboard-mode #dakboardBar { display: flex !important; }
+        .dakboard-mode #app { padding-top: 0.75rem !important; padding-bottom: 2rem !important; }
         .dakboard-only { display: none; }
         .locked-mode .edit-only { display: none !important; }
         .locked-mode .locked-only { display: inline-flex !important; }
@@ -36,9 +40,18 @@
     </style>
 </head>
 <body class="locked-mode bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+    <!-- Minimal DAKboard-only Top Bar -->
+    <div id="dakboardBar" class="hidden sticky top-0 z-30 items-center justify-between px-4 py-2.5 bg-slate-900/95 text-slate-100 backdrop-blur border-b border-slate-800 shadow-sm">
+        <span id="dakSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-900/40 text-amber-300">
+            <span id="dakSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="dakSyncText">Connecting...</span>
+        </span>
+        <div id="dakLastUpdated" class="text-xs font-medium text-slate-300">Last updated: —</div>
+    </div>
+
     <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <!-- Header -->
-        <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <!-- Header (Hidden in DAKboard Mode) -->
+        <header id="mainHeader" class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
             <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Police Car">
@@ -61,17 +74,6 @@
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Live DAKboard Tracker &bull; Linked Subsections</p>
                 </div>
-            </div>
-
-            <!-- Live Clock (DAKboard Mode) -->
-            <div class="dakboard-only items-center gap-4 text-right">
-                <div>
-                    <div id="dakClock" class="text-3xl font-extrabold tabular-nums tracking-tight">--:--:--</div>
-                    <div id="dakDate" class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Loading date...</div>
-                </div>
-                <button onclick="exitDakboardMode()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 transition">
-                    Exit Display
-                </button>
             </div>
 
             <!-- Controls (Admin Mode) -->
@@ -131,7 +133,7 @@
             </button>
         </div>
 
-        <footer class="mt-10 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <footer id="mainFooter" class="mt-10 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <div>Schedule: PDF Export on <strong>2nd &amp; 3rd Wednesday at 09:00</strong> &bull; Final PDF <strong>Dec 31</strong> &bull; Reset <strong>Jan 1</strong></div>
             <div id="lastUpdated">Last updated: —</div>
         </footer>
@@ -366,21 +368,24 @@
         };
 
         function setSyncStatus(status, text) {
-            const badge = document.getElementById('syncBadge');
-            const dot = document.getElementById('syncDot');
-            const label = document.getElementById('syncText');
-            if (!badge || !dot || !label) return;
-            label.textContent = text;
-            if (status === 'live') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-            } else if (status === 'offline') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300';
-                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
-                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
-            }
+            const pairs = [
+                { badge: document.getElementById('syncBadge'), dot: document.getElementById('syncDot'), label: document.getElementById('syncText') },
+                { badge: document.getElementById('dakSyncBadge'), dot: document.getElementById('dakSyncDot'), label: document.getElementById('dakSyncText') }
+            ];
+            pairs.forEach(({ badge, dot, label }) => {
+                if (!badge || !dot || !label) return;
+                label.textContent = text;
+                if (status === 'live') {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                } else if (status === 'offline') {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300';
+                    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                } else {
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                }
+            });
         }
 
         function getSubLinks(sub) {
@@ -449,10 +454,12 @@
             const grid = document.getElementById('sectionsGrid');
             const empty = document.getElementById('emptyState');
             const lastUpdated = document.getElementById('lastUpdated');
+            const dakLastUpdated = document.getElementById('dakLastUpdated');
 
             if (state.updatedAt) {
-                const d = new Date(state.updatedAt);
-                lastUpdated.textContent = "Last updated: " + d.toLocaleString();
+                const formatted = "Last updated: " + new Date(state.updatedAt).toLocaleString();
+                if (lastUpdated) lastUpdated.textContent = formatted;
+                if (dakLastUpdated) dakLastUpdated.textContent = formatted;
             }
 
             if (!state.sections || state.sections.length === 0) {
@@ -873,13 +880,51 @@ function resetAllToZero() {
             document.documentElement.classList.toggle('dark');
         };
 
+        // Smooth Ping-Pong Auto-Scroll for DAKboard Mode
+        let autoScrollFrame = null;
+        let autoScrollPausedUntil = 0;
+        let autoScrollDir = 1;
+        let autoScrollPos = 0;
+        const AUTO_SCROLL_SPEED = 0.45; // px/frame (~27px/sec)
+        const AUTO_SCROLL_PAUSE_MS = 2500;
+
+        function autoScrollStep(now) {
+            if (!document.body.classList.contains('dakboard-mode')) {
+                autoScrollFrame = null;
+                return;
+            }
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            if (maxScroll > 2) {
+                if (now >= autoScrollPausedUntil) {
+                    autoScrollPos += autoScrollDir * AUTO_SCROLL_SPEED;
+                    if (autoScrollPos >= maxScroll) {
+                        autoScrollPos = maxScroll;
+                        autoScrollDir = -1;
+                        autoScrollPausedUntil = now + AUTO_SCROLL_PAUSE_MS;
+                    } else if (autoScrollPos <= 0) {
+                        autoScrollPos = 0;
+                        autoScrollDir = 1;
+                        autoScrollPausedUntil = now + AUTO_SCROLL_PAUSE_MS;
+                    }
+                    window.scrollTo(0, autoScrollPos);
+                }
+            } else {
+                autoScrollPos = 0;
+                autoScrollDir = 1;
+            }
+            autoScrollFrame = requestAnimationFrame(autoScrollStep);
+        }
+
+        function startAutoScroll() {
+            if (autoScrollFrame !== null) return;
+            autoScrollPos = window.scrollY || 0;
+            autoScrollPausedUntil = performance.now() + AUTO_SCROLL_PAUSE_MS;
+            autoScrollFrame = requestAnimationFrame(autoScrollStep);
+        }
+
         window.enterDakboardMode = () => {
             document.body.classList.add('dakboard-mode');
-            updateClock();
-        };
-
-        window.exitDakboardMode = () => {
-            document.body.classList.remove('dakboard-mode');
+            startAutoScroll();
         };
 
         window.copyDakboardLink = () => {
@@ -904,17 +949,10 @@ function resetAllToZero() {
             }
         };
 
-        function updateClock() {
-            const now = new Date();
-            document.getElementById('dakClock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            document.getElementById('dakDate').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-        }
-        setInterval(updateClock, 1000);
-
         // Check URL param ?mode=dakboard
         if (new URLSearchParams(window.location.search).get('mode') === 'dakboard') {
             document.body.classList.add('dakboard-mode');
-            updateClock();
+            startAutoScroll();
         }
 
         // Initial render from local fallback while connecting
