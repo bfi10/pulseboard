@@ -529,6 +529,71 @@
             return state.hearings;
         }
 
+        function computePendingHearings() {
+            const hearings = ensureHearingsData();
+            const counts = { patrolChief: 0, patrolSafety: 0, radioChief: 0, radioSafety: 0 };
+            const isCCS = (name) => /\(ccs\)/i.test(String(name || ''));
+
+            Object.values(hearings).forEach(dayData => {
+                if (!dayData || typeof dayData !== 'object') return;
+                (Array.isArray(dayData.chief) ? dayData.chief : []).forEach(item => {
+                    if (isCCS(item.title)) counts.radioChief++;
+                    else counts.patrolChief++;
+                });
+                (Array.isArray(dayData.safety) ? dayData.safety : []).forEach(item => {
+                    if (isCCS(item.title)) counts.radioSafety++;
+                    else counts.patrolSafety++;
+                });
+            });
+            return counts;
+        }
+
+        function syncPendingHearingsToMainBoard() {
+            if (!Array.isArray(state.sections)) state.sections = [];
+            const counts = computePendingHearings();
+
+            const findOrCreateSection = (preferredNames, fallbackName, fallbackColor) => {
+                let sec = state.sections.find(s => preferredNames.includes((s.name || '').toLowerCase()));
+                if (!sec) {
+                    sec = {
+                        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                        name: fallbackName,
+                        color: fallbackColor,
+                        subsections: []
+                    };
+                    state.sections.push(sec);
+                }
+                if (!Array.isArray(sec.subsections)) sec.subsections = [];
+                return sec;
+            };
+
+            const setPendingSub = (sec, subName, value, subColor) => {
+                let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
+                if (!sub) {
+                    sub = {
+                        id: 'sub_pending_' + Math.random().toString(36).slice(2, 8),
+                        name: subName,
+                        value: value,
+                        color: subColor,
+                        links: [],
+                        autoPending: true
+                    };
+                    sec.subsections.push(sub);
+                } else {
+                    sub.value = value;
+                    sub.autoPending = true;
+                }
+            };
+
+            const patrolSec = findOrCreateSection(['patrol officers', 'patrol officer stats'], 'Patrol Officers', 'blue');
+            const radioSec = findOrCreateSection(['radio', 'dispatcher stats'], 'Radio', 'amber');
+
+            setPendingSub(patrolSec, "Pending Chief's Hearings", counts.patrolChief, 'amber');
+            setPendingSub(patrolSec, "Pending Safety Director's Hearings", counts.patrolSafety, 'amber');
+            setPendingSub(radioSec, "Pending Chief's Hearings", counts.radioChief, 'amber');
+            setPendingSub(radioSec, "Pending Safety Director's Hearings", counts.radioSafety, 'amber');
+        }
+
         function ensureStatSubsection(sectionName, sectionColor, subName, subColor) {
             if (!Array.isArray(state.sections)) state.sections = [];
             let sec = state.sections.find(s => (s.name || '').toLowerCase() === sectionName.toLowerCase());
@@ -740,6 +805,7 @@
         }
 
         async function persistState(toastMsg) {
+            syncPendingHearingsToMainBoard();
             state.updatedAt = new Date().toISOString();
             render();
             if (isRemoteReady && docRef) {
@@ -758,6 +824,7 @@
         }
 
         function render() {
+            syncPendingHearingsToMainBoard();
             const grid = document.getElementById('sectionsGrid');
             const empty = document.getElementById('emptyState');
             const lastUpdated = document.getElementById('lastUpdated');
