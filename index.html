@@ -1623,8 +1623,8 @@ function sendPdfReport(subject) {
     '</div>' +
     '</body></html>';
 
-  const blob = Utilities.newBlob(html, "text/html", "report.html")
-    .getAs("application/pdf")
+  const blob = HtmlService.createHtmlOutput(html)
+    .getAs(MimeType.PDF)
     .setName("PulseBoard Report.pdf");
 
   MailApp.sendEmail({
