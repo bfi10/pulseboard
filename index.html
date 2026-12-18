@@ -214,8 +214,8 @@
 
         <!-- Hearings Tracker View (Second Dashboard) -->
         <div id="hearingsView" class="hidden space-y-6">
-            <!-- 3-Step Guided Builder (Signed-in only) -->
-            <div class="admin-only edit-only rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <!-- 3-Step Guided Builder (Admin only) -->
+            <div class="admin-only admin-action rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">1. Select Hearing Type</label>
@@ -1002,6 +1002,7 @@
                     }
                     const itemsHtml = items.map(item => {
                         const completedCount = (item.downloads ? 1 : 0) + (item.notifications ? 1 : 0) + (item.chargeLetter ? 1 : 0);
+                        const hasCCS = /\(?\bccs\b\)?/i.test(String(item.title || ''));
                         const statusStyle = completedCount === 3
                             ? {
                                 card: 'border-l-4 border-l-emerald-500 border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30',
@@ -1023,10 +1024,11 @@
                         <div class="p-3.5 rounded-2xl border ${statusStyle.card} space-y-2.5 transition-colors">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                                    ${hasCCS ? '<span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" title="CCS"></span>' : ''}
                                     <div class="font-bold text-sm leading-snug text-slate-900 dark:text-slate-100 truncate">${escapeHtml(item.title)}</div>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${statusStyle.badge}">${statusStyle.label}</span>
                                 </div>
-                                <div class="admin-only edit-only flex items-center gap-1 shrink-0">
+                                <div class="admin-only admin-action flex items-center gap-1 shrink-0">
                                     <button type="button" onclick="editHearingTitle('${catKey}', '${item.id}', '${dateStr}')" class="p-1 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Edit case name">
                                         <i data-lucide="pencil" class="w-4 h-4"></i>
                                     </button>
@@ -1063,11 +1065,17 @@
                                 <div class="flex flex-wrap items-center gap-2.5">
                                     <span class="w-3 h-3 rounded-full bg-${accent}-500 shrink-0"></span>
                                     <h3 class="text-lg font-extrabold tracking-tight text-${accent}-700 dark:text-${accent}-300">${title}</h3>
-                                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-${accent}-100 text-${accent}-700 dark:bg-${accent}-900/40 dark:text-${accent}-300">${dateHeading}</span>
-                                    ${prepHeading ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Case Prep: ${prepHeading}</span>` : ''}
+                                    <button type="button" onclick="editHearingListDate('${catKey}', '${dateStr}')" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-${accent}-100 text-${accent}-700 dark:bg-${accent}-900/40 dark:text-${accent}-300 hover:opacity-80 transition" title="Click to change hearing date (Admin only)">
+                                        <span>${dateHeading}</span>
+                                        <i data-lucide="calendar-cog" class="w-3.5 h-3.5 admin-only admin-action"></i>
+                                    </button>
+                                    <button type="button" onclick="editHearingPrepDate('${catKey}', '${dateStr}')" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:opacity-80 transition" title="Click to set or change Case Prep date (Admin only)">
+                                        <span>Case Prep: ${prepHeading || 'DATE TBD'}</span>
+                                        <i data-lucide="calendar-cog" class="w-3.5 h-3.5 admin-only admin-action"></i>
+                                    </button>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
-                                    <button type="button" onclick="deleteHearingList('${catKey}', '${dateStr}')" class="admin-only edit-only p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Delete this entire hearing list">
+                                    <button type="button" onclick="deleteHearingList('${catKey}', '${dateStr}')" class="admin-only admin-action p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Delete this entire hearing list">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 </div>
@@ -1099,7 +1107,7 @@
         };
 
         window.addScheduledHearings = () => {
-            if (!requireCanEditNumbers()) return;
+            if (!requireAdmin()) return;
             const catKey = document.getElementById('hearingTypeSelect').value;
             const dateStr = document.getElementById('hearingDateInput').value || selectedHearingDate;
             const prepDateInput = document.getElementById('hearingPrepDateInput');
@@ -1158,23 +1166,80 @@
         };
 
         window.editHearingTitle = (catKey, itemId, dateStr = selectedHearingDate) => {
-            if (!requireCanEditNumbers()) return;
+            if (!requireAdmin()) return;
             const hearings = ensureHearingsData();
             const items = hearings[dateStr]?.[catKey] || [];
             const item = items.find(x => x.id === itemId);
             if (!item) return;
-            const updated = prompt('Edit case name:', item.title);
-            if (updated === null) return;
-            const trimmed = updated.trim();
+            const nextTitle = prompt('Edit case name:', item.title);
+            if (nextTitle === null) return;
+            const trimmed = nextTitle.trim();
             if (!trimmed || trimmed === item.title) return;
             const oldTitle = item.title;
             item.title = trimmed;
-            logAudit(`Edited hearing case`, `"${oldTitle}" → "${trimmed}" (${dateStr})`);
-            persistState('Case updated');
+            logAudit(`Renamed hearing case`, `"${oldTitle}" → "${trimmed}" (${dateStr})`);
+            persistState('Case name updated');
+        };
+
+        window.editHearingListDate = (catKey, oldDateStr) => {
+            if (!requireAdmin()) return;
+            const newDateStr = prompt('Enter new hearing date (YYYY-MM-DD):', oldDateStr);
+            if (!newDateStr) return;
+            const trimmed = newDateStr.trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+                showToast('Please use YYYY-MM-DD format');
+                return;
+            }
+            if (trimmed === oldDateStr) return;
+            const hearings = ensureHearingsData();
+            if (!hearings[oldDateStr]?.[catKey]?.length) return;
+            if (!hearings[trimmed]) {
+                hearings[trimmed] = { chief: [], safety: [] };
+            }
+            if (!Array.isArray(hearings[trimmed][catKey])) {
+                hearings[trimmed][catKey] = [];
+            }
+            // Move all cases and optional prep date to the new date
+            hearings[trimmed][catKey] = hearings[trimmed][catKey].concat(hearings[oldDateStr][catKey]);
+            if (hearings[oldDateStr][catKey + 'PrepDate']) {
+                hearings[trimmed][catKey + 'PrepDate'] = hearings[oldDateStr][catKey + 'PrepDate'];
+                delete hearings[oldDateStr][catKey + 'PrepDate'];
+            }
+            hearings[oldDateStr][catKey] = [];
+            if ((!hearings[oldDateStr].chief || !hearings[oldDateStr].chief.length) && (!hearings[oldDateStr].safety || !hearings[oldDateStr].safety.length)) {
+                delete hearings[oldDateStr];
+            }
+            const catName = catKey === 'chief' ? "Chief's Hearing" : "Safety Director's Hearing";
+            logAudit(`Changed ${catName} date`, `${oldDateStr} → ${trimmed}`);
+            persistState('Hearing date updated');
+        };
+
+        window.editHearingPrepDate = (catKey, dateStr) => {
+            if (!requireAdmin()) return;
+            const hearings = ensureHearingsData();
+            if (!hearings[dateStr]) return;
+            const currentPrep = hearings[dateStr][catKey + 'PrepDate'] || '';
+            const nextPrep = prompt('Enter Case Prep date (YYYY-MM-DD), or leave blank for DATE TBD:', currentPrep);
+            if (nextPrep === null) return;
+            const trimmed = nextPrep.trim();
+            if (trimmed && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+                showToast('Please use YYYY-MM-DD format');
+                return;
+            }
+            const catName = catKey === 'chief' ? "Chief's Hearing" : "Safety Director's Hearing";
+            if (!trimmed) {
+                delete hearings[dateStr][catKey + 'PrepDate'];
+                logAudit(`Cleared Case Prep date for ${catName}`, `Hearing Date: ${dateStr} → DATE TBD`);
+                persistState('Case Prep set to DATE TBD');
+            } else {
+                hearings[dateStr][catKey + 'PrepDate'] = trimmed;
+                logAudit(`Updated Case Prep date for ${catName}`, `Hearing Date: ${dateStr} | Case Prep: ${trimmed}`);
+                persistState('Case Prep date updated');
+            }
         };
 
         window.saveHearingNote = (catKey, itemId, noteText, dateStr = selectedHearingDate) => {
-            if (!requireCanEditNumbers()) { renderHearings(); return; }
+            if (!requireCanEditNumbers()) return;
             const hearings = ensureHearingsData();
             const items = hearings[dateStr]?.[catKey] || [];
             const item = items.find(x => x.id === itemId);
@@ -1207,7 +1272,7 @@
         };
 
         window.deleteHearingList = (catKey, dateStr) => {
-            if (!requireCanEditNumbers()) return;
+            if (!requireAdmin()) return;
             const hearings = ensureHearingsData();
             if (!hearings[dateStr]?.[catKey]) return;
             const catName = catKey === 'chief' ? "Chief's Hearing" : "Safety Director's Hearing";
@@ -1807,6 +1872,9 @@ function resetAllToZero() {
             const colGap = 18;
             const colW = (pageW - margin * 2 - colGap) / 2;
 
+            // Grab the CPPA badge image already loaded in the header (if available)
+            const badgeImg = document.querySelector('#mainHeader img');
+
             // RGB color map matching COLOR_PALETTE for print-friendly light cards
             const PDF_COLORS = {
                 slate:   { accent: [100, 116, 139], bg: [248, 250, 252], border: [203, 213, 225], text: [30, 41, 59] },
@@ -1825,16 +1893,26 @@ function resetAllToZero() {
                 pdf.setFillColor(79, 70, 229); // Indigo accent stripe
                 pdf.rect(0, 56, pageW, 3, 'F');
 
+                let titleX = margin;
+                if (badgeImg && badgeImg.complete && badgeImg.naturalWidth > 0) {
+                    try {
+                        pdf.addImage(badgeImg, 'PNG', margin, 10, 36, 36);
+                        titleX = margin + 46;
+                    } catch (_) {
+                        titleX = margin;
+                    }
+                }
+
                 pdf.setTextColor(255, 255, 255);
                 pdf.setFont('helvetica', 'bold');
                 pdf.setFontSize(18);
-                pdf.text("PulseBoard Dashboard Report", margin, 30);
+                pdf.text("PulseBoard Report", titleX, 30);
 
                 pdf.setFont('helvetica', 'normal');
                 pdf.setFontSize(9.5);
                 pdf.setTextColor(203, 213, 225);
                 const updatedStr = state.updatedAt ? new Date(state.updatedAt).toLocaleString() : new Date().toLocaleString();
-                pdf.text(`Last updated: ${updatedStr}`, margin, 45);
+                pdf.text(`Last updated: ${updatedStr}`, titleX, 45);
                 pdf.text(`Printed: ${new Date().toLocaleString()}`, pageW - margin, 45, { align: 'right' });
             };
 
@@ -1954,7 +2032,10 @@ function resetAllToZero() {
             }
 
             drawPageFooter(1);
-            pdf.save('PulseBoard Report.pdf');
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+            pdf.save(`Pulseboard_${stamp}.pdf`);
             showToast('Dashboard PDF downloaded');
         };
 
