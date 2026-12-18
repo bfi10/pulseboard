@@ -1825,7 +1825,7 @@ function sendPdfReport(subject) {
       '<td style="width:50%;vertical-align:top;padding-left:8px;">' + rightCol + '</td>' +
     '</tr></table>' +
     '<div style="margin-top:8px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:8px;color:#94a3b8;">' +
-      'PulseBoard — Live DAKboard Tracker' +
+      '' +
     '</div>' +
     '</body></html>';
 
@@ -1920,7 +1920,6 @@ function resetAllToZero() {
                 pdf.setFont('helvetica', 'normal');
                 pdf.setFontSize(8);
                 pdf.setTextColor(148, 163, 184);
-                pdf.text("PulseBoard — Live DAKboard Tracker", margin, pageH - 18);
                 pdf.text(`Page ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' });
             };
 
