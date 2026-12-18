@@ -22,7 +22,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-y: auto; }
+        html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: clip; }
         input[type=number]::-webkit-inner-spin-button,
         input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         input[type=number] { -moz-appearance: textfield; }
@@ -34,10 +34,16 @@
         .dakboard-mode #app {
             max-width: 100% !important;
             width: 100% !important;
+            overflow: visible !important;
             padding-top: 4.5rem !important;
             padding-bottom: 2rem !important;
             padding-left: 1.5rem !important;
             padding-right: 1.5rem !important;
+        }
+        .dakboard-mode #sectionsGrid,
+        .dakboard-mode #hearingsView,
+        .dakboard-mode #hearingsDynamicList {
+            overflow: visible !important;
         }
         html:has(body.dakboard-mode),
         body.dakboard-mode { background: transparent !important; background-color: transparent !important; }
