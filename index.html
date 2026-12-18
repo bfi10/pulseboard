@@ -1508,24 +1508,132 @@ function dailyScheduler() {
 function sendPdfReport(subject) {
   const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/pulseboard/main_state";
   const res = JSON.parse(UrlFetchApp.fetch(url).getContentText());
-  const sections = (res.fields.sections.arrayValue.values || []).map(s => {
+
+  const PDF_COLORS = {
+    slate:   { accent: "#64748b", bg: "#f8fafc", border: "#cbd5e1", text: "#1e293b" },
+    blue:    { accent: "#3b82f6", bg: "#eff6ff", border: "#bfdbfe", text: "#1d4ed8" },
+    indigo:  { accent: "#6366f1", bg: "#eef2ff", border: "#c7d2fe", text: "#4338ca" },
+    emerald: { accent: "#10b981", bg: "#ecfdf5", border: "#a7f3d0", text: "#047857" },
+    amber:   { accent: "#f59e0b", bg: "#fffbeb", border: "#fde68a", text: "#b45309" },
+    rose:    { accent: "#f43f5e", bg: "#fff1f2", border: "#fecdd3", text: "#be123c" },
+    purple:  { accent: "#a855f7", bg: "#faf5ff", border: "#e9d5ff", text: "#7e22ce" },
+    cyan:    { accent: "#06b6d4", bg: "#ecfeff", border: "#a5f3fc", text: "#0e7490" }
+  };
+
+  const escapeHtml = function(str) {
+    return String(str || "").replace(/[&<>"']/g, function(s) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s];
+    });
+  };
+
+  const updatedRaw = res.fields.updatedAt && res.fields.updatedAt.stringValue ? res.fields.updatedAt.stringValue : new Date().toISOString();
+  const updatedStr = new Date(updatedRaw).toLocaleString();
+  const printedStr = new Date().toLocaleString();
+
+  // Parse sections and build ID lookup for linked subsection labels
+  const subNameMap = {};
+  const sections = ((res.fields.sections && res.fields.sections.arrayValue && res.fields.sections.arrayValue.values) || []).map(function(s) {
     const f = s.mapValue.fields;
-    const subs = ((f.subsections.arrayValue && f.subsections.arrayValue.values) || []).map(x => ({
-      name: x.mapValue.fields.name.stringValue,
-      value: x.mapValue.fields.value.integerValue || x.mapValue.fields.value.doubleValue || 0
-    }));
-    return { name: f.name.stringValue, subs };
+    const subs = ((f.subsections && f.subsections.arrayValue && f.subsections.arrayValue.values) || []).map(function(x) {
+      const sf = x.mapValue.fields;
+      const id = sf.id ? sf.id.stringValue : "";
+      const name = sf.name ? sf.name.stringValue : "";
+      const val = sf.value ? (sf.value.integerValue !== undefined ? sf.value.integerValue : (sf.value.doubleValue !== undefined ? sf.value.doubleValue : 0)) : 0;
+      const color = sf.color ? sf.color.stringValue : "slate";
+      const links = ((sf.links && sf.links.arrayValue && sf.links.arrayValue.values) || []).map(function(l) {
+        const lf = l.mapValue.fields;
+        return { targetId: lf.targetId ? lf.targetId.stringValue : "", mode: lf.mode ? lf.mode.stringValue : "add" };
+      });
+      if (id) subNameMap[id] = name;
+      return { id: id, name: name, value: val, color: color, links: links };
+    });
+    return {
+      name: f.name ? f.name.stringValue : "Section",
+      color: f.color ? f.color.stringValue : "slate",
+      subs: subs
+    };
   });
 
-  let html = "<h2>" + subject + "</h2><p>Date: " + new Date().toLocaleString() + "</p>";
-  sections.forEach(s => {
-    html += "<h3>" + s.name + "</h3><ul>";
-    s.subs.forEach(sub => { html += "<li><strong>" + sub.name + ":</strong> " + sub.value + "</li>"; });
-    html += "</ul>";
+  // Render each section as a card matching the manual jsPDF export
+  const buildCardHtml = function(sec) {
+    const theme = PDF_COLORS[sec.color] || PDF_COLORS.slate;
+    let rowsHtml = "";
+    if (!sec.subs.length) {
+      rowsHtml = '<div style="text-align:center;color:#94a3b8;font-style:italic;font-size:10px;padding:12px 0;">No subsections yet.</div>';
+    } else {
+      sec.subs.forEach(function(sub) {
+        const subTheme = PDF_COLORS[sub.color] || PDF_COLORS.slate;
+        const linkLabels = sub.links
+          .filter(function(l) { return l.targetId && subNameMap[l.targetId]; })
+          .map(function(l) { return (l.mode === "subtract" ? "- " : "+ ") + subNameMap[l.targetId]; });
+        const linkHtml = linkLabels.length
+          ? '<div style="font-size:8.5px;color:#475569;margin-top:2px;">Linked: ' + escapeHtml(linkLabels.join("  |  ")) + '</div>'
+          : '';
+        rowsHtml +=
+          '<div style="background:' + subTheme.bg + ';border:1px solid ' + subTheme.border + ';border-left:4px solid ' + subTheme.accent + ';border-radius:6px;padding:8px 12px;margin-bottom:8px;">' +
+            '<table style="width:100%;border-collapse:collapse;"><tr>' +
+              '<td style="vertical-align:middle;padding-right:8px;">' +
+                '<div style="font-weight:700;font-size:11px;color:#0f172a;">' + escapeHtml(sub.name) + '</div>' +
+                linkHtml +
+              '</td>' +
+              '<td style="vertical-align:middle;text-align:right;width:72px;font-weight:800;font-size:16px;color:#0f172a;">' + escapeHtml(sub.value) + '</td>' +
+            '</tr></table>' +
+          '</div>';
+      });
+    }
+    return (
+      '<div style="background:#ffffff;border:1.5px solid ' + theme.accent + ';border-radius:10px;padding:12px 14px 6px 14px;margin-bottom:14px;page-break-inside:avoid;">' +
+        '<div style="padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;">' +
+          '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + theme.accent + ';margin-right:6px;vertical-align:middle;"></span>' +
+          '<span style="font-weight:800;font-size:13px;color:' + theme.text + ';vertical-align:middle;">' + escapeHtml(sec.name) + '</span>' +
+        '</div>' +
+        rowsHtml +
+      '</div>'
+    );
+  };
+
+  // Distribute cards into two balanced columns (left / right)
+  let leftCol = "";
+  let rightCol = "";
+  sections.forEach(function(sec, i) {
+    if (i % 2 === 0) leftCol += buildCardHtml(sec);
+    else rightCol += buildCardHtml(sec);
   });
 
-  const blob = Utilities.newBlob(html, "text/html", "report.html").getAs("application/pdf").setName("PulseBoard_Report.pdf");
-  MailApp.sendEmail({ to: RECIPIENT_EMAIL, subject: subject, body: "Attached is your automated PulseBoard PDF report.", attachments: [blob] });
+  const html =
+    '<!DOCTYPE html><html><head><meta charset="UTF-8" />' +
+    '<style>' +
+      '@page { size: letter landscape; margin: 0.35in 0.4in; }' +
+      'body { font-family: Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: #ffffff; color: #0f172a; }' +
+    '</style></head><body>' +
+    '<div style="background:#0f172a;color:#ffffff;padding:14px 20px;border-bottom:3px solid #4f46e5;margin-bottom:16px;">' +
+      '<div style="font-size:19px;font-weight:800;margin-bottom:4px;">PulseBoard Dashboard Report</div>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#cbd5e1;"><tr>' +
+        '<td>Last updated: ' + escapeHtml(updatedStr) + '</td>' +
+        '<td style="text-align:right;">Printed: ' + escapeHtml(printedStr) + '</td>' +
+      '</tr></table>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>' +
+      '<td style="width:50%;vertical-align:top;padding-right:9px;">' + leftCol + '</td>' +
+      '<td style="width:50%;vertical-align:top;padding-left:9px;">' + rightCol + '</td>' +
+    '</tr></table>' +
+    '<div style="margin-top:10px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:8px;color:#94a3b8;">' +
+      'PulseBoard — Live DAKboard Tracker' +
+    '</div>' +
+    '</body></html>';
+
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const blob = Utilities.newBlob(html, "text/html", "report.html")
+    .getAs("application/pdf")
+    .setName("PulseBoard_" + dateStamp + ".pdf");
+
+  MailApp.sendEmail({
+    to: RECIPIENT_EMAIL,
+    name: "PulseBoard Reports",
+    subject: subject,
+    body: "Hello,\n\nAttached is your scheduled PulseBoard dashboard report.\n\nThank you!",
+    attachments: [blob]
+  });
 }
 
 function resetAllToZero() {
