@@ -1506,6 +1506,7 @@ function dailyScheduler() {
 }
 
 function sendPdfReport(subject) {
+  subject = subject || "PulseBoard Scheduled Report";
   const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/pulseboard/main_state";
   const res = JSON.parse(UrlFetchApp.fetch(url).getContentText());
 
@@ -1603,35 +1604,34 @@ function sendPdfReport(subject) {
   const html =
     '<!DOCTYPE html><html><head><meta charset="UTF-8" />' +
     '<style>' +
-      '@page { size: letter landscape; margin: 0.35in 0.4in; }' +
-      'body { font-family: Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: #ffffff; color: #0f172a; }' +
+      '@page { size: letter landscape; margin: 0.25in 0.3in; }' +
+      'body { font-family: Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: #ffffff; color: #0f172a; zoom: 0.78; }' +
     '</style></head><body>' +
-    '<div style="background:#0f172a;color:#ffffff;padding:14px 20px;border-bottom:3px solid #4f46e5;margin-bottom:16px;">' +
-      '<div style="font-size:19px;font-weight:800;margin-bottom:4px;">PulseBoard Dashboard Report</div>' +
-      '<table style="width:100%;border-collapse:collapse;font-size:9.5px;color:#cbd5e1;"><tr>' +
+    '<div style="background:#0f172a;color:#ffffff;padding:12px 18px;border-bottom:3px solid #4f46e5;margin-bottom:12px;">' +
+      '<div style="font-size:18px;font-weight:800;margin-bottom:3px;">PulseBoard Dashboard Report</div>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:9px;color:#cbd5e1;"><tr>' +
         '<td>Last updated: ' + escapeHtml(updatedStr) + '</td>' +
         '<td style="text-align:right;">Printed: ' + escapeHtml(printedStr) + '</td>' +
       '</tr></table>' +
     '</div>' +
     '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>' +
-      '<td style="width:50%;vertical-align:top;padding-right:9px;">' + leftCol + '</td>' +
-      '<td style="width:50%;vertical-align:top;padding-left:9px;">' + rightCol + '</td>' +
+      '<td style="width:50%;vertical-align:top;padding-right:8px;">' + leftCol + '</td>' +
+      '<td style="width:50%;vertical-align:top;padding-left:8px;">' + rightCol + '</td>' +
     '</tr></table>' +
-    '<div style="margin-top:10px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:8px;color:#94a3b8;">' +
+    '<div style="margin-top:8px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:8px;color:#94a3b8;">' +
       'PulseBoard — Live DAKboard Tracker' +
     '</div>' +
     '</body></html>';
 
-  const dateStamp = new Date().toISOString().slice(0, 10);
   const blob = Utilities.newBlob(html, "text/html", "report.html")
     .getAs("application/pdf")
-    .setName("PulseBoard_" + dateStamp + ".pdf");
+    .setName("PulseBoard Report.pdf");
 
   MailApp.sendEmail({
     to: RECIPIENT_EMAIL,
     name: "PulseBoard Reports",
     subject: subject,
-    body: "Hello,\n\nAttached is your scheduled PulseBoard dashboard report.\n\nThank you!",
+    body: "Hello,\\n\\nAttached is your scheduled PulseBoard dashboard report.\\n\\nThank you!",
     attachments: [blob]
   });
 }
@@ -1719,24 +1719,20 @@ function resetAllToZero() {
             };
 
             drawPageHeader();
-            let pageNum = 1;
-            let colY = [78, 78]; // Track independent vertical cursor for Left and Right columns
-
-            for (const sec of state.sections) {
+            const availableH = pageH - 78 - 30;
+            const rawColHeights = [0, 0];
+            const cardAssignments = state.sections.map(sec => {
                 const cardH = measureSectionHeight(sec);
-                // Place card in whichever column is shorter
-                let colIdx = colY[0] <= colY[1] ? 0 : 1;
+                const colIdx = rawColHeights[0] <= rawColHeights[1] ? 0 : 1;
+                rawColHeights[colIdx] += cardH + 14;
+                return { sec, cardH, colIdx };
+            });
+            const tallestCol = Math.max(rawColHeights[0], rawColHeights[1]) - 14;
+            const scale = tallestCol > availableH ? availableH / tallestCol : 1;
+            const colY = [78, 78];
 
-                // Start a new page if the card won't fit in either column
-                if (colY[colIdx] + cardH > pageH - 34 && colY[colIdx] > 80) {
-                    drawPageFooter(pageNum);
-                    pdf.addPage();
-                    pageNum++;
-                    drawPageHeader();
-                    colY = [78, 78];
-                    colIdx = 0;
-                }
-
+            for (const { sec, cardH, colIdx } of cardAssignments) {
+                const sCardH = cardH * scale;
                 const x = margin + colIdx * (colW + colGap);
                 const y = colY[colIdx];
                 const theme = PDF_COLORS[sec.color] || PDF_COLORS.slate;
@@ -1744,28 +1740,28 @@ function resetAllToZero() {
                 // Outer section card
                 pdf.setFillColor(255, 255, 255);
                 pdf.setDrawColor(...theme.accent);
-                pdf.setLineWidth(1.5);
-                pdf.roundedRect(x, y, colW, cardH, 10, 10, 'FD');
+                pdf.setLineWidth(1.5 * scale);
+                pdf.roundedRect(x, y, colW, sCardH, 10 * scale, 10 * scale, 'FD');
 
                 // Section header dot + title
                 pdf.setFillColor(...theme.accent);
-                pdf.circle(x + 16, y + 20, 4, 'F');
+                pdf.circle(x + 16 * scale, y + 20 * scale, 4 * scale, 'F');
                 pdf.setFont('helvetica', 'bold');
-                pdf.setFontSize(13);
+                pdf.setFontSize(Math.max(8, 13 * scale));
                 pdf.setTextColor(...theme.text);
-                pdf.text(String(sec.name || 'Section'), x + 26, y + 24);
+                pdf.text(String(sec.name || 'Section'), x + 26 * scale, y + 24 * scale);
 
                 // Subtle divider under section title
                 pdf.setDrawColor(226, 232, 240);
-                pdf.setLineWidth(0.75);
-                pdf.line(x + 12, y + 32, x + colW - 12, y + 32);
+                pdf.setLineWidth(0.75 * scale);
+                pdf.line(x + 12 * scale, y + 32 * scale, x + colW - 12 * scale, y + 32 * scale);
 
-                let rowY = y + 40;
+                let rowY = y + 40 * scale;
                 if (!sec.subsections || sec.subsections.length === 0) {
                     pdf.setFont('helvetica', 'italic');
-                    pdf.setFontSize(9.5);
+                    pdf.setFontSize(Math.max(6.5, 9.5 * scale));
                     pdf.setTextColor(148, 163, 184);
-                    pdf.text("No subsections yet.", x + colW / 2, rowY + 14, { align: 'center' });
+                    pdf.text("No subsections yet.", x + colW / 2, rowY + 14 * scale, { align: 'center' });
                 } else {
                     for (const sub of sec.subsections) {
                         const subTheme = PDF_COLORS[sub.color] || PDF_COLORS.slate;
@@ -1775,49 +1771,49 @@ function resetAllToZero() {
                                 return target ? `${link.mode === 'subtract' ? '-' : '+'} ${target.sub.name}` : null;
                             })
                             .filter(Boolean);
-                        const rowH = links.length ? 42 : 32;
+                        const rowH = (links.length ? 42 : 32) * scale;
 
                         // Subsection pill card
                         pdf.setFillColor(...subTheme.bg);
                         pdf.setDrawColor(...subTheme.border);
-                        pdf.setLineWidth(0.8);
-                        pdf.roundedRect(x + 12, rowY, colW - 24, rowH, 6, 6, 'FD');
+                        pdf.setLineWidth(0.8 * scale);
+                        pdf.roundedRect(x + 12 * scale, rowY, colW - 24 * scale, rowH, 6 * scale, 6 * scale, 'FD');
 
                         // Left color accent bar
                         pdf.setFillColor(...subTheme.accent);
-                        pdf.roundedRect(x + 12, rowY, 4, rowH, 2, 2, 'F');
+                        pdf.roundedRect(x + 12 * scale, rowY, 4 * scale, rowH, 2 * scale, 2 * scale, 'F');
 
                         // Subsection name
                         pdf.setFont('helvetica', 'bold');
-                        pdf.setFontSize(10.5);
+                        pdf.setFontSize(Math.max(6.5, 10.5 * scale));
                         pdf.setTextColor(15, 23, 42);
-                        const nameY = links.length ? rowY + 17 : rowY + 20;
-                        pdf.text(String(sub.name || ''), x + 24, nameY, { maxWidth: colW - 115 });
+                        const nameY = links.length ? rowY + 17 * scale : rowY + 20 * scale;
+                        pdf.text(String(sub.name || ''), x + 24 * scale, nameY, { maxWidth: colW - 115 * scale });
 
                         // Linked subsection note
                         if (links.length) {
                             pdf.setFont('helvetica', 'normal');
-                            pdf.setFontSize(7.5);
+                            pdf.setFontSize(Math.max(5.5, 7.5 * scale));
                             pdf.setTextColor(71, 85, 105);
-                            pdf.text(`Linked: ${links.join('  |  ')}`, x + 24, rowY + 31, { maxWidth: colW - 115 });
+                            pdf.text(`Linked: ${links.join('  |  ')}`, x + 24 * scale, rowY + 31 * scale, { maxWidth: colW - 115 * scale });
                         }
 
                         // Bold right-aligned value
                         pdf.setFont('helvetica', 'bold');
-                        pdf.setFontSize(15);
+                        pdf.setFontSize(Math.max(8.5, 15 * scale));
                         pdf.setTextColor(15, 23, 42);
-                        const valY = links.length ? rowY + 26 : rowY + 21;
-                        pdf.text(String(sub.value ?? 0), x + colW - 22, valY, { align: 'right' });
+                        const valY = links.length ? rowY + 26 * scale : rowY + 21 * scale;
+                        pdf.text(String(sub.value ?? 0), x + colW - 22 * scale, valY, { align: 'right' });
 
-                        rowY += rowH + 8;
+                        rowY += rowH + 8 * scale;
                     }
                 }
 
-                colY[colIdx] += cardH + 14;
+                colY[colIdx] += sCardH + 14 * scale;
             }
 
-            drawPageFooter(pageNum);
-            pdf.save(`PulseBoard_${new Date().toISOString().slice(0, 10)}.pdf`);
+            drawPageFooter(1);
+            pdf.save('PulseBoard Report.pdf');
             showToast('Dashboard PDF downloaded');
         };
 
