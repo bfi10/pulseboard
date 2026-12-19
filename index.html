@@ -751,6 +751,109 @@
             return `<div class="edit-only text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Updated by ${escapeHtml(item.lastUpdatedBy)} at ${timeStr}</div>`;
         }
 
+        // Drag-and-drop reordering state for Main Board (active when signed in)
+        let dragState = null;
+
+        window.handleSectionDragStart = (e, secId) => {
+            if (!isUnlocked || currentRole !== 'admin' || document.body.classList.contains('dakboard-mode')) {
+                e.preventDefault();
+                return;
+            }
+            if (e.target.closest('button, input, textarea, select')) {
+                e.preventDefault();
+                return;
+            }
+            dragState = { type: 'section', secId };
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', secId); } catch (_) {}
+            e.currentTarget.classList.add('opacity-60');
+        };
+
+        window.handleSectionDragOver = (e, targetSecId) => {
+            if (!dragState || dragState.type !== 'section' || dragState.secId === targetSecId) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSectionDragLeave = (e) => {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSectionDrop = (e, targetSecId) => {
+            e.preventDefault();
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+            if (!dragState || dragState.type !== 'section' || dragState.secId === targetSecId) {
+                dragState = null;
+                return;
+            }
+            const fromIdx = state.sections.findIndex(s => s.id === dragState.secId);
+            const toIdx = state.sections.findIndex(s => s.id === targetSecId);
+            dragState = null;
+            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+            const [moved] = state.sections.splice(fromIdx, 1);
+            state.sections.splice(toIdx, 0, moved);
+            logAudit('Reordered sections', `Moved "${moved.name}"`);
+            persistState('Section order updated');
+        };
+
+        window.handleSubDragStart = (e, secId, subId) => {
+            if (!isUnlocked || currentRole === 'viewer' || document.body.classList.contains('dakboard-mode')) {
+                e.preventDefault();
+                return;
+            }
+            if (e.target.closest('button, input, textarea, select')) {
+                e.preventDefault();
+                return;
+            }
+            e.stopPropagation();
+            dragState = { type: 'sub', secId, subId };
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', subId); } catch (_) {}
+            e.currentTarget.classList.add('opacity-60');
+        };
+
+        window.handleSubDragOver = (e, secId, targetSubId) => {
+            if (!dragState || dragState.type !== 'sub' || dragState.secId !== secId || dragState.subId === targetSubId) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSubDragLeave = (e) => {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSubDrop = (e, secId, targetSubId) => {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+            if (!dragState || dragState.type !== 'sub' || dragState.secId !== secId || dragState.subId === targetSubId) {
+                dragState = null;
+                return;
+            }
+            const sec = state.sections.find(s => s.id === secId);
+            if (!sec || !Array.isArray(sec.subsections)) {
+                dragState = null;
+                return;
+            }
+            const fromIdx = sec.subsections.findIndex(x => x.id === dragState.subId);
+            const toIdx = sec.subsections.findIndex(x => x.id === targetSubId);
+            dragState = null;
+            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+            const [moved] = sec.subsections.splice(fromIdx, 1);
+            sec.subsections.splice(toIdx, 0, moved);
+            logAudit('Reordered subsections', `Moved "${moved.name}" in "${sec.name}"`);
+            persistState('Order updated');
+        };
+
+        window.handleDragEnd = (e) => {
+            e.currentTarget.classList.remove('opacity-60');
+            document.querySelectorAll('.ring-indigo-500').forEach(el => el.classList.remove('ring-2', 'ring-indigo-500'));
+            dragState = null;
+        };
+
         function updateRoleUI() {
             document.body.classList.remove('locked-mode', 'role-admin', 'role-user', 'role-viewer');
             if (!isUnlocked || currentRole === 'viewer') {
@@ -905,10 +1008,12 @@
 
             grid.innerHTML = state.sections.map(sec => {
                 const subsHtml = sec.subsections.map(sub => {
+                    const canDragSub = isUnlocked && currentRole !== 'viewer' && !document.body.classList.contains('dakboard-mode');
                     return `
-                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).sub}">
+                    <div ${canDragSub ? `draggable="true" ondragstart="handleSubDragStart(event, '${sec.id}', '${sub.id}')" ondragover="handleSubDragOver(event, '${sec.id}', '${sub.id}')" ondragleave="handleSubDragLeave(event)" ondrop="handleSubDrop(event, '${sec.id}', '${sub.id}')" ondragend="handleDragEnd(event)"` : ''} class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).sub} ${canDragSub ? 'cursor-grab active:cursor-grabbing' : ''} transition">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
+                                <span class="edit-only text-slate-400 shrink-0" title="Drag to reorder"><i data-lucide="grip-vertical" class="w-4 h-4"></i></span>
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0 ${(COLOR_PALETTE[sub.color] || COLOR_PALETTE.slate).swatch}"></span>
                                 <span class="font-semibold text-sm truncate">${escapeHtml(sub.name)}</span>
                             </div>
@@ -929,10 +1034,12 @@
                 }).join('');
 
                 const secTheme = COLOR_PALETTE[sec.color] || COLOR_PALETTE.slate;
+                const canDragSec = isUnlocked && currentRole === 'admin' && !document.body.classList.contains('dakboard-mode');
                 return `
-                <section class="rounded-3xl bg-white dark:bg-slate-900 border-2 ${secTheme.section} shadow-sm p-5 flex flex-col gap-4">
-                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <section ${canDragSec ? `draggable="true" ondragstart="handleSectionDragStart(event, '${sec.id}')" ondragover="handleSectionDragOver(event, '${sec.id}')" ondragleave="handleSectionDragLeave(event)" ondrop="handleSectionDrop(event, '${sec.id}')" ondragend="handleDragEnd(event)"` : ''} class="rounded-3xl bg-white dark:bg-slate-900 border-2 ${secTheme.section} shadow-sm p-5 flex flex-col gap-4 transition">
+                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 ${canDragSec ? 'cursor-grab active:cursor-grabbing' : ''}">
                         <div class="flex items-center gap-2.5">
+                            <span class="admin-only admin-action text-slate-400 shrink-0" title="Drag to reorder section"><i data-lucide="grip-horizontal" class="w-4 h-4"></i></span>
                             <span class="w-3 h-3 rounded-full ${secTheme.swatch}"></span>
                             <h2 class="text-lg font-extrabold tracking-tight ${secTheme.header}">${escapeHtml(sec.name)}</h2>
                         </div>
@@ -1002,8 +1109,17 @@
                     : dateObj.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
                 for (const catKey of ['chief', 'safety']) {
-                    const items = Array.isArray(dayData[catKey]) ? dayData[catKey] : [];
-                    if (!items.length) continue;
+                    const rawItems = Array.isArray(dayData[catKey]) ? dayData[catKey] : [];
+                    if (!rawItems.length) continue;
+
+                    // Sort alphabetically A-Z, placing CCS entries at the bottom of the list
+                    const isCCSItem = (item) => /\(?\bccs\b\)?/i.test(String(item.title || ''));
+                    const items = [...rawItems].sort((a, b) => {
+                        const aCCS = isCCSItem(a) ? 1 : 0;
+                        const bCCS = isCCSItem(b) ? 1 : 0;
+                        if (aCCS !== bCCS) return aCCS - bCCS;
+                        return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+                    });
 
                     const title = catKey === 'chief' ? "Chief's Hearing" : "Safety Director's Hearing";
                     const accent = catKey === 'chief' ? 'indigo' : 'cyan';
