@@ -1097,21 +1097,43 @@
             if (!container) return;
 
             const hearings = ensureHearingsData();
-            const dates = Object.keys(hearings).sort();
-            const cards = [];
+            const dates = Object.keys(hearings);
+            const listEntries = [];
 
             for (const dateStr of dates) {
                 const dayData = hearings[dateStr] || {};
+                for (const catKey of ['chief', 'safety']) {
+                    const rawItems = Array.isArray(dayData[catKey]) ? dayData[catKey] : [];
+                    if (!rawItems.length) continue;
+
+                    // Determine when this category list was first added (oldest first)
+                    let addedAt = dayData[catKey + 'CreatedAt'] ? new Date(dayData[catKey + 'CreatedAt']).getTime() : NaN;
+                    if (isNaN(addedAt)) {
+                        // Fallback: parse timestamp from the first item's ID (hr_<timestamp>_...)
+                        const tsList = rawItems
+                            .map(it => {
+                                const m = String(it.id || '').match(/^hr_(\d+)_/);
+                                return m ? Number(m[1]) : NaN;
+                            })
+                            .filter(n => !isNaN(n));
+                        addedAt = tsList.length ? Math.min(...tsList) : Number.MAX_SAFE_INTEGER;
+                    }
+                    listEntries.push({ dateStr, dayData, catKey, rawItems, addedAt });
+                }
+            }
+
+            // Sort hearing board categories by date added (oldest first)
+            listEntries.sort((a, b) => a.addedAt - b.addedAt);
+
+            const cards = [];
+            for (const { dateStr, dayData, catKey, rawItems } of listEntries) {
                 const [y, m, d] = dateStr.split('-').map(Number);
                 const dateObj = new Date(y, m - 1, d);
                 const dateHeading = isNaN(dateObj)
                     ? dateStr
                     : dateObj.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-                for (const catKey of ['chief', 'safety']) {
-                    const rawItems = Array.isArray(dayData[catKey]) ? dayData[catKey] : [];
-                    if (!rawItems.length) continue;
-
+                {
                     // Sort alphabetically A-Z, placing CCS entries at the bottom of the list
                     const isCCSItem = (item) => /\(?\bccs\b\)?/i.test(String(item.title || ''));
                     const items = [...rawItems].sort((a, b) => {
@@ -1279,6 +1301,9 @@
             }
             if (!Array.isArray(hearings[dateStr][catKey])) {
                 hearings[dateStr][catKey] = [];
+            }
+            if (!hearings[dateStr][catKey + 'CreatedAt']) {
+                hearings[dateStr][catKey + 'CreatedAt'] = new Date().toISOString();
             }
             if (prepDateStr) {
                 hearings[dateStr][catKey + 'PrepDate'] = prepDateStr;
@@ -2194,8 +2219,8 @@ function resetAllToZero() {
         let autoScrollPausedUntil = 0;
         let autoScrollDir = 1;
         let autoScrollPos = 0;
-        const AUTO_SCROLL_SPEED = 1.2; // px/frame (~72px/sec)
-        const AUTO_SCROLL_PAUSE_MS = 1500;
+        const AUTO_SCROLL_SPEED = 2.5; // px/frame (~150px/sec)
+        const AUTO_SCROLL_PAUSE_MS = 1000;
         const AUTO_SCROLL_USER_PAUSE_MS = 7000; // Hold for 7s after last user input
 
         function pauseAutoScrollForUser() {
