@@ -210,6 +210,18 @@
 
         <!-- Hearings Tracker View (Second Dashboard) -->
         <div id="hearingsView" class="hidden space-y-6">
+            <!-- Hearings Toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="scale" class="w-5 h-5 text-violet-500"></i>
+                    <h2 class="text-xl font-extrabold tracking-tight">Hearings Board</h2>
+                </div>
+                <button type="button" onclick="exportHearingsPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    Print Hearings PDF
+                </button>
+            </div>
+
             <!-- 3-Step Guided Builder (Admin only) -->
             <div class="admin-only admin-action rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2266,6 +2278,235 @@ function resetAllToZero() {
             const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
             pdf.save(`Pulseboard_${stamp}.pdf`);
             showToast('Dashboard PDF downloaded');
+        };
+
+        window.exportHearingsPDF = () => {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
+            const pageW = pdf.internal.pageSize.getWidth();
+            const pageH = pdf.internal.pageSize.getHeight();
+            const margin = 36;
+            const contentW = pageW - margin * 2;
+            const badgeImg = document.querySelector('#mainHeader img');
+
+            const hearings = ensureHearingsData();
+            const dates = Object.keys(hearings);
+            const listEntries = [];
+
+            for (const dateStr of dates) {
+                const dayData = hearings[dateStr] || {};
+                for (const catKey of ['chief', 'safety']) {
+                    const rawItems = Array.isArray(dayData[catKey]) ? dayData[catKey] : [];
+                    if (!rawItems.length) continue;
+                    let addedAt = dayData[catKey + 'CreatedAt'] ? new Date(dayData[catKey + 'CreatedAt']).getTime() : NaN;
+                    if (isNaN(addedAt)) {
+                        const tsList = rawItems
+                            .map(it => {
+                                const m = String(it.id || '').match(/^hr_(\d+)_/);
+                                return m ? Number(m[1]) : NaN;
+                            })
+                            .filter(n => !isNaN(n));
+                        addedAt = tsList.length ? Math.min(...tsList) : Number.MAX_SAFE_INTEGER;
+                    }
+                    listEntries.push({ dateStr, dayData, catKey, rawItems, addedAt });
+                }
+            }
+
+            // Oldest added first
+            listEntries.sort((a, b) => a.addedAt - b.addedAt);
+
+            const drawHeader = () => {
+                pdf.setFillColor(15, 23, 42);
+                pdf.rect(0, 0, pageW, 54, 'F');
+                pdf.setFillColor(124, 58, 237); // Violet accent stripe
+                pdf.rect(0, 54, pageW, 3, 'F');
+
+                let titleX = margin;
+                if (badgeImg && badgeImg.complete && badgeImg.naturalWidth > 0) {
+                    try {
+                        pdf.addImage(badgeImg, 'PNG', margin, 9, 36, 36);
+                        titleX = margin + 46;
+                    } catch (_) {
+                        titleX = margin;
+                    }
+                }
+
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(17);
+                pdf.text("Hearings Board Report", titleX, 29);
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(9);
+                pdf.setTextColor(203, 213, 225);
+                const updatedStr = state.updatedAt ? new Date(state.updatedAt).toLocaleString() : new Date().toLocaleString();
+                pdf.text(`Last updated: ${updatedStr}`, titleX, 43);
+                pdf.text(`Printed: ${new Date().toLocaleString()}`, pageW - margin, 43, { align: 'right' });
+            };
+
+            const drawFooter = (pageNum) => {
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8);
+                pdf.setTextColor(148, 163, 184);
+                pdf.text(`Page ${pageNum}`, pageW - margin, pageH - 18, { align: 'right' });
+            };
+
+            let pageNum = 1;
+            drawHeader();
+            let y = 76;
+
+            if (!listEntries.length) {
+                pdf.setFont('helvetica', 'italic');
+                pdf.setFontSize(12);
+                pdf.setTextColor(100, 116, 139);
+                pdf.text("No hearings currently scheduled.", pageW / 2, pageH / 2, { align: 'center' });
+                drawFooter(pageNum);
+            } else {
+                const isCCSItem = (item) => /\(?\bccs\b\)?/i.test(String(item.title || ''));
+
+                for (const { dateStr, dayData, catKey, rawItems } of listEntries) {
+                    const [yr, mo, dy] = dateStr.split('-').map(Number);
+                    const dateObj = new Date(yr, mo - 1, dy);
+                    const dateHeading = isNaN(dateObj)
+                        ? dateStr
+                        : dateObj.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+
+                    const prepDateStr = dayData[catKey + 'PrepDate'] || '';
+                    let prepHeading = 'DATE TBD';
+                    if (prepDateStr) {
+                        const [py, pm, pd] = prepDateStr.split('-').map(Number);
+                        const prepObj = new Date(py, pm - 1, pd);
+                        prepHeading = isNaN(prepObj)
+                            ? prepDateStr
+                            : prepObj.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    }
+
+                    const title = catKey === 'chief' ? "Chief's Hearing" : "Safety Director's Hearing";
+                    const accentRgb = catKey === 'chief' ? [79, 70, 229] : [8, 145, 178];
+
+                    // Sort A-Z with CCS at the bottom
+                    const items = [...rawItems].sort((a, b) => {
+                        const aCCS = isCCSItem(a) ? 1 : 0;
+                        const bCCS = isCCSItem(b) ? 1 : 0;
+                        if (aCCS !== bCCS) return aCCS - bCCS;
+                        return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+                    });
+
+                    // Ensure room for section header + at least 1 row
+                    if (y + 115 > pageH - 36) {
+                        drawFooter(pageNum);
+                        pdf.addPage();
+                        pageNum++;
+                        drawHeader();
+                        y = 76;
+                    }
+
+                    // Section Banner
+                    pdf.setFillColor(...accentRgb);
+                    pdf.roundedRect(margin, y, contentW, 28, 6, 6, 'F');
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.setFontSize(12);
+                    pdf.text(`${title}   —   ${dateHeading}`, margin + 12, y + 18);
+
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.setFontSize(9.5);
+                    pdf.text(`Case Prep: ${prepHeading}`, pageW - margin - 12, y + 18, { align: 'right' });
+                    y += 36;
+
+                    for (const item of items) {
+                        const hasCCS = isCCSItem(item);
+                        const notesText = item.notes ? `Existing Notes: ${item.notes}` : '';
+                        const noteLines = notesText ? pdf.splitTextToSize(notesText, contentW - 28) : [];
+                        const rowH = 22 + (noteLines.length ? noteLines.length * 11 + 6 : 0) + 42; // 42pt blank lined space for handwriting
+
+                        if (y + rowH > pageH - 34) {
+                            drawFooter(pageNum);
+                            pdf.addPage();
+                            pageNum++;
+                            drawHeader();
+                            y = 76;
+                            // Repeat compact continuation header
+                            pdf.setFillColor(241, 245, 249);
+                            pdf.roundedRect(margin, y, contentW, 22, 4, 4, 'F');
+                            pdf.setTextColor(51, 65, 85);
+                            pdf.setFont('helvetica', 'bold');
+                            pdf.setFontSize(9.5);
+                            pdf.text(`${title} (${dateHeading}) — continued`, margin + 10, y + 14);
+                            y += 28;
+                        }
+
+                        // Case card border
+                        pdf.setFillColor(255, 255, 255);
+                        pdf.setDrawColor(203, 213, 225);
+                        pdf.setLineWidth(0.9);
+                        pdf.roundedRect(margin, y, contentW, rowH, 5, 5, 'FD');
+
+                        // CCS red dot if applicable
+                        let nameX = margin + 12;
+                        if (hasCCS) {
+                            pdf.setFillColor(220, 38, 38);
+                            pdf.circle(nameX + 3, y + 13, 3.5, 'F');
+                            nameX += 11;
+                        }
+
+                        // Case Name
+                        pdf.setFont('helvetica', 'bold');
+                        pdf.setFontSize(10.5);
+                        pdf.setTextColor(15, 23, 42);
+                        pdf.text(String(item.title || ''), nameX, y + 16, { maxWidth: contentW - 285 });
+
+                        // Right-aligned status checkboxes
+                        const cbY = y + 7;
+                        const drawCb = (label, checked, xPos) => {
+                            pdf.setDrawColor(100, 116, 139);
+                            pdf.setLineWidth(0.8);
+                            pdf.rect(xPos, cbY, 9, 9);
+                            if (checked) {
+                                pdf.setFillColor(16, 185, 129);
+                                pdf.rect(xPos + 1.5, cbY + 1.5, 6, 6, 'F');
+                            }
+                            pdf.setFont('helvetica', 'normal');
+                            pdf.setFontSize(8.5);
+                            pdf.setTextColor(51, 65, 85);
+                            pdf.text(label, xPos + 13, cbY + 7.5);
+                        };
+
+                        drawCb('Downloads', Boolean(item.downloads), pageW - margin - 245);
+                        drawCb('Notifications', Boolean(item.notifications), pageW - margin - 172);
+                        drawCb('Charge Letter', Boolean(item.chargeLetter), pageW - margin - 92);
+
+                        let innerY = y + 26;
+
+                        // Existing notes (if any)
+                        if (noteLines.length) {
+                            pdf.setFont('helvetica', 'italic');
+                            pdf.setFontSize(8.5);
+                            pdf.setTextColor(71, 85, 105);
+                            pdf.text(noteLines, margin + 12, innerY + 6);
+                            innerY += noteLines.length * 11 + 6;
+                        }
+
+                        // Two light horizontal writing lines for handwritten meeting notes
+                        pdf.setDrawColor(203, 213, 225);
+                        pdf.setLineWidth(0.5);
+                        pdf.line(margin + 12, innerY + 14, pageW - margin - 12, innerY + 14);
+                        pdf.line(margin + 12, innerY + 32, pageW - margin - 12, innerY + 32);
+
+                        y += rowH + 10;
+                    }
+
+                    y += 10;
+                }
+
+                drawFooter(pageNum);
+            }
+
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+            pdf.save(`Pulseboard_Hearings_${stamp}.pdf`);
+            showToast('Hearings PDF downloaded');
         };
 
         window.closeModal = (id) => {
