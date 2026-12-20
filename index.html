@@ -612,7 +612,7 @@
         function computePendingHearings() {
             const hearings = ensureHearingsData();
             const counts = { patrolChief: 0, patrolSafety: 0, radioChief: 0, radioSafety: 0 };
-            const isCCS = (name) => /\(ccs\)/i.test(String(name || ''));
+            const isCCS = (name) => /\(?\bccs\b\)?/i.test(String(name || ''));
 
             Object.values(hearings).forEach(dayData => {
                 if (!dayData || typeof dayData !== 'object') return;
@@ -711,7 +711,7 @@
             const safetyItems = Array.isArray(dayData.safety) ? dayData.safety : [];
             if (chiefItems.length === 0 && safetyItems.length === 0) return false;
 
-            const isDispatcher = (name) => /\(ccs\)/i.test(String(name || ''));
+            const isDispatcher = (name) => /\(?\bccs\b\)?/i.test(String(name || ''));
             const counts = { patrolChief: 0, patrolSafety: 0, dispChief: 0, dispSafety: 0 };
 
             chiefItems.forEach(item => {
