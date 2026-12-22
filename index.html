@@ -54,6 +54,56 @@
         body.dakboard-mode #detailsDynamicList {
             overflow: visible !important;
         }
+        /* Enhanced TV / Distance Readability */
+        body.dakboard-mode main {
+            max-width: 100% !important;
+            padding: 1.5rem 2.25rem !important;
+        }
+        body.dakboard-mode header .max-w-7xl {
+            max-width: 100% !important;
+            padding: 1rem 2.25rem !important;
+        }
+        body.dakboard-mode header h1 {
+            font-size: 1.75rem !important;
+        }
+        body.dakboard-mode #liveClock {
+            font-size: 1rem !important;
+        }
+        body.dakboard-mode #sectionsGrid {
+            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)) !important;
+            gap: 1.75rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section h2 {
+            font-size: 1.5rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section .text-sm {
+            font-size: 1.2rem !important;
+            line-height: 1.4 !important;
+        }
+        body.dakboard-mode #sectionsGrid section input[type="number"] {
+            font-size: 1.85rem !important;
+            width: 4.5rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList h3,
+        body.dakboard-mode #detailsDynamicList h3 {
+            font-size: 1.45rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList .text-sm,
+        body.dakboard-mode #detailsDynamicList .text-sm {
+            font-size: 1.2rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList .text-xs,
+        body.dakboard-mode #detailsDynamicList .text-xs {
+            font-size: 1rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList input[type="checkbox"] {
+            width: 1.25rem !important;
+            height: 1.25rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList .p-3,
+        body.dakboard-mode #detailsDynamicList .p-4 {
+            padding: 1.15rem 1.35rem !important;
+        }
         /* Drag visual feedback */
         .dragging {
             opacity: 0.45;
@@ -71,9 +121,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
             <!-- Brand & Live Clock -->
             <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-sm overflow-hidden">
-                    <img src="33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png" alt="CPPA Logo" class="w-full h-full object-contain p-0.5" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
-                    <i data-lucide="activity" class="w-5 h-5 hidden"></i>
+                <div class="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center shrink-0">
+                    <img src="33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png" alt="CPPA Logo" class="w-full h-full object-contain" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
+                    <i data-lucide="activity" class="w-7 h-7 hidden text-indigo-500"></i>
                 </div>
                 <div>
                     <h1 class="text-lg font-extrabold tracking-tight leading-tight">PulseBoard</h1>
