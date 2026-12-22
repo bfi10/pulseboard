@@ -1738,6 +1738,13 @@
 
         function buildAutomationScript(recipientEmail) {
             const email = (recipientEmail || 'YOUR_EMAIL@example.com').trim();
+            const defaultLogoUrl = (() => {
+                try {
+                    return new URL('33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png', window.location.href).href;
+                } catch (_) {
+                    return 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png';
+                }
+            })();
             return `// PulseBoard Automated PDF & Year-End Reset (Google Apps Script)
 // Trigger: Time-driven -> Day timer -> 9am to 10am
 const PROJECT_ID = 'pulseboard-e688e';
@@ -1829,7 +1836,15 @@ function emailMainBoardPdf(subjectLabel) {
   const dateStr = (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
     now.getDate().toString().padStart(2, '0') + '-' + now.getFullYear() + ' at ' +
     now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const logoUrl = 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png';
+  const logoUrl = '${defaultLogoUrl.replace(/'/g, "\\'")}';
+  let logoImgHtml = '';
+  try {
+    const logoResp = UrlFetchApp.fetch(logoUrl, { muteHttpExceptions: true });
+    if (logoResp.getResponseCode() === 200) {
+      const b64 = Utilities.base64Encode(logoResp.getContent());
+      logoImgHtml = '<img src="data:image/png;base64,' + b64 + '" style="width:40px;height:40px;object-fit:contain;margin-right:12px;vertical-align:middle;" />';
+    }
+  } catch (e) {}
 
   // Find latest lastUpdatedAt across sections & subsections
   let latestMs = 0;
@@ -1891,7 +1906,7 @@ function emailMainBoardPdf(subjectLabel) {
   const html = '<html><head><style>@page { size: letter landscape; margin: 0.3in; }</style></head>' +
     '<body style="font-family:Arial,sans-serif;margin:0;padding:0;color:#0f172a;">' +
     '<div style="background:#0f172a;color:#ffffff;padding:14px 20px;margin-bottom:16px;border-radius:6px;">' +
-    '<img src="' + logoUrl + '" style="width:40px;height:40px;object-fit:contain;margin-right:12px;vertical-align:middle;" />' +
+    logoImgHtml +
     '<div style="display:inline-block;vertical-align:middle;">' +
     '<div style="font-size:19px;font-weight:bold;">PulseBoard Report</div>' +
     '<div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Generated ' + dateStr + ' &nbsp;|&nbsp; Last Updated: ' + lastUpdatedStr + '</div></div></div>' +
