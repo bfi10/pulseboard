@@ -609,20 +609,30 @@
             return state.hearings;
         }
 
+        function classifyHearingRole(name) {
+            const text = String(name || '');
+            if (/\(?\bccs\b\)?/i.test(text)) return 'dispatcher';
+            if (/\(?\bpo\b\)?/i.test(text)) return 'patrol';
+            return 'other';
+        }
+
         function computePendingHearings() {
             const hearings = ensureHearingsData();
-            const counts = { patrolChief: 0, patrolSafety: 0, radioChief: 0, radioSafety: 0 };
-            const isCCS = (name) => /\(?\bccs\b\)?/i.test(String(name || ''));
+            const counts = { patrolChief: 0, patrolSafety: 0, radioChief: 0, radioSafety: 0, otherChief: 0, otherSafety: 0 };
 
             Object.values(hearings).forEach(dayData => {
                 if (!dayData || typeof dayData !== 'object') return;
                 (Array.isArray(dayData.chief) ? dayData.chief : []).forEach(item => {
-                    if (isCCS(item.title)) counts.radioChief++;
-                    else counts.patrolChief++;
+                    const role = classifyHearingRole(item.title);
+                    if (role === 'dispatcher') counts.radioChief++;
+                    else if (role === 'patrol') counts.patrolChief++;
+                    else counts.otherChief++;
                 });
                 (Array.isArray(dayData.safety) ? dayData.safety : []).forEach(item => {
-                    if (isCCS(item.title)) counts.radioSafety++;
-                    else counts.patrolSafety++;
+                    const role = classifyHearingRole(item.title);
+                    if (role === 'dispatcher') counts.radioSafety++;
+                    else if (role === 'patrol') counts.patrolSafety++;
+                    else counts.otherSafety++;
                 });
             });
             return counts;
@@ -672,55 +682,33 @@
             setPendingSub(patrolSec, "Pending Safety Director's Hearings", counts.patrolSafety, 'amber');
             setPendingSub(radioSec, "Pending Chief's Hearings", counts.radioChief, 'amber');
             setPendingSub(radioSec, "Pending Safety Director's Hearings", counts.radioSafety, 'amber');
-        }
 
-        function ensureStatSubsection(sectionName, sectionColor, subName, subColor) {
-            if (!Array.isArray(state.sections)) state.sections = [];
-            let sec = state.sections.find(s => (s.name || '').toLowerCase() === sectionName.toLowerCase());
-            if (!sec) {
-                sec = {
-                    id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                    name: sectionName,
-                    color: sectionColor,
-                    subsections: []
-                };
-                state.sections.push(sec);
+            if (counts.otherChief > 0 || counts.otherSafety > 0 || state.sections.some(s => (s.name || '').toLowerCase() === 'other')) {
+                const otherSec = findOrCreateSection(['other'], 'Other', 'slate');
+                setPendingSub(otherSec, "Pending Chief's Hearings", counts.otherChief, 'amber');
+                setPendingSub(otherSec, "Pending Safety Director's Hearings", counts.otherSafety, 'amber');
             }
-            if (!Array.isArray(sec.subsections)) sec.subsections = [];
-            let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
-            if (!sub) {
-                sub = {
-                    id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                    name: subName,
-                    value: 0,
-                    color: subColor,
-                    links: []
-                };
-                sec.subsections.push(sub);
-            }
-            return sub;
         }
-
-        function tallyTodayHearings() {
-            const hearings = ensureHearingsData();
-            const today = getTodayIso();
-            const dayData = hearings[today];
+        function tallyHearingsForDate(dateStr, dayData) {
             if (!dayData || dayData.counted) return false;
 
             const chiefItems = Array.isArray(dayData.chief) ? dayData.chief : [];
             const safetyItems = Array.isArray(dayData.safety) ? dayData.safety : [];
             if (chiefItems.length === 0 && safetyItems.length === 0) return false;
 
-            const isDispatcher = (name) => /\(?\bccs\b\)?/i.test(String(name || ''));
-            const counts = { patrolChief: 0, patrolSafety: 0, dispChief: 0, dispSafety: 0 };
+            const counts = { patrolChief: 0, patrolSafety: 0, dispChief: 0, dispSafety: 0, otherChief: 0, otherSafety: 0 };
 
             chiefItems.forEach(item => {
-                if (isDispatcher(item.title)) counts.dispChief++;
-                else counts.patrolChief++;
+                const role = classifyHearingRole(item.title);
+                if (role === 'dispatcher') counts.dispChief++;
+                else if (role === 'patrol') counts.patrolChief++;
+                else counts.otherChief++;
             });
             safetyItems.forEach(item => {
-                if (isDispatcher(item.title)) counts.dispSafety++;
-                else counts.patrolSafety++;
+                const role = classifyHearingRole(item.title);
+                if (role === 'dispatcher') counts.dispSafety++;
+                else if (role === 'patrol') counts.patrolSafety++;
+                else counts.otherSafety++;
             });
 
             if (counts.patrolChief > 0) {
@@ -739,10 +727,18 @@
                 const sub = ensureStatSubsection('Dispatcher Stats', 'purple', "Safety Director's Hearing", 'cyan');
                 applyDeltaWithLinks(sub.id, counts.dispSafety);
             }
+            if (counts.otherChief > 0) {
+                const sub = ensureStatSubsection('Other', 'slate', "Chief's Hearing", 'indigo');
+                applyDeltaWithLinks(sub.id, counts.otherChief);
+            }
+            if (counts.otherSafety > 0) {
+                const sub = ensureStatSubsection('Other', 'slate', "Safety Director's Hearing", 'cyan');
+                applyDeltaWithLinks(sub.id, counts.otherSafety);
+            }
 
             dayData.counted = true;
-            const summary = `Patrol Chief +${counts.patrolChief}, Patrol Safety +${counts.patrolSafety}, Disp Chief +${counts.dispChief}, Disp Safety +${counts.dispSafety}`;
-            logAudit(`Tallied today's hearings (${today})`, summary);
+            const summary = `Patrol Chief +${counts.patrolChief}, Patrol Safety +${counts.patrolSafety}, Disp Chief +${counts.dispChief}, Disp Safety +${counts.dispSafety}, Other Chief +${counts.otherChief}, Other Safety +${counts.otherSafety}`;
+            logAudit(`Tallied hearings (${dateStr} @ 1200 hrs)`, summary);
             return true;
         }
 
@@ -755,167 +751,25 @@
         }
 
         function pruneExpiredHearings() {
-            const tallied = tallyTodayHearings();
             const hearings = ensureHearingsData();
+            const now = new Date();
             const today = getTodayIso();
-            const expiredDates = Object.keys(hearings).filter(d => d < today);
-            if (expiredDates.length === 0) return tallied;
+            const isPastNoon = now.getHours() >= 12;
+
+            // Any date before today, OR today at/after 12:00 PM (1200 hrs), is tallied and auto-deleted
+            const expiredDates = Object.keys(hearings).filter(d => d < today || (d === today && isPastNoon));
+            if (expiredDates.length === 0) return false;
+
+            let changed = false;
             expiredDates.forEach(d => {
+                tallyHearingsForDate(d, hearings[d]);
                 delete hearings[d];
+                changed = true;
             });
-            logAudit('Auto-cleared expired hearing list(s)', `Removed dates: ${expiredDates.join(', ')}`);
-            return true;
-        }
-
-        function ensureUsersList() {
-            if (!Array.isArray(state.users) || state.users.length === 0) {
-                state.users = [
-                    { username: 'Brian', passcode: state.passcode || '1234', role: 'admin' }
-                ];
-            } else if (state.users.length === 1 && state.users[0].username.toLowerCase() === 'admin') {
-                state.users[0].username = 'Brian';
+            if (changed) {
+                logAudit('Auto-cleared completed hearing list(s)', `Removed dates: ${expiredDates.join(', ')}`);
             }
-            return state.users;
-        }
-
-        function formatRecentUpdate(item) {
-            if (!isUnlocked || currentRole === 'viewer' || document.body.classList.contains('dakboard-mode')) return '';
-            if (!item || !item.lastUpdatedBy || !item.lastUpdatedAt) return '';
-            const ts = new Date(item.lastUpdatedAt).getTime();
-            if (isNaN(ts) || (Date.now() - ts) > 2 * 60 * 60 * 1000) return '';
-            const timeStr = new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            return `<div class="edit-only text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Updated by ${escapeHtml(item.lastUpdatedBy)} at ${timeStr}</div>`;
-        }
-
-        // Drag-and-drop reordering state for Main Board (active when signed in)
-        let dragState = null;
-
-        window.handleSectionDragStart = (e, secId) => {
-            if (!isUnlocked || currentRole !== 'admin' || document.body.classList.contains('dakboard-mode')) {
-                e.preventDefault();
-                return;
-            }
-            if (e.target.closest('button, input, textarea, select')) {
-                e.preventDefault();
-                return;
-            }
-            dragState = { type: 'section', secId };
-            e.dataTransfer.effectAllowed = 'move';
-            try { e.dataTransfer.setData('text/plain', secId); } catch (_) {}
-            e.currentTarget.classList.add('opacity-60');
-        };
-
-        window.handleSectionDragOver = (e, targetSecId) => {
-            if (!dragState || dragState.type !== 'section' || dragState.secId === targetSecId) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
-        };
-
-        window.handleSectionDragLeave = (e) => {
-            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
-        };
-
-        window.handleSectionDrop = (e, targetSecId) => {
-            e.preventDefault();
-            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
-            if (!dragState || dragState.type !== 'section' || dragState.secId === targetSecId) {
-                dragState = null;
-                return;
-            }
-            const fromIdx = state.sections.findIndex(s => s.id === dragState.secId);
-            const toIdx = state.sections.findIndex(s => s.id === targetSecId);
-            dragState = null;
-            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
-            const [moved] = state.sections.splice(fromIdx, 1);
-            state.sections.splice(toIdx, 0, moved);
-            logAudit('Reordered sections', `Moved "${moved.name}"`);
-            persistState('Section order updated');
-        };
-
-        window.handleSubDragStart = (e, secId, subId) => {
-            if (!isUnlocked || currentRole === 'viewer' || document.body.classList.contains('dakboard-mode')) {
-                e.preventDefault();
-                return;
-            }
-            if (e.target.closest('button, input, textarea, select')) {
-                e.preventDefault();
-                return;
-            }
-            e.stopPropagation();
-            dragState = { type: 'sub', secId, subId };
-            e.dataTransfer.effectAllowed = 'move';
-            try { e.dataTransfer.setData('text/plain', subId); } catch (_) {}
-            e.currentTarget.classList.add('opacity-60');
-        };
-
-        window.handleSubDragOver = (e, secId, targetSubId) => {
-            if (!dragState || dragState.type !== 'sub' || dragState.secId !== secId || dragState.subId === targetSubId) return;
-            e.preventDefault();
-            e.stopPropagation();
-            e.dataTransfer.dropEffect = 'move';
-            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
-        };
-
-        window.handleSubDragLeave = (e) => {
-            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
-        };
-
-        window.handleSubDrop = (e, secId, targetSubId) => {
-            e.preventDefault();
-            e.stopPropagation();
-            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
-            if (!dragState || dragState.type !== 'sub' || dragState.secId !== secId || dragState.subId === targetSubId) {
-                dragState = null;
-                return;
-            }
-            const sec = state.sections.find(s => s.id === secId);
-            if (!sec || !Array.isArray(sec.subsections)) {
-                dragState = null;
-                return;
-            }
-            const fromIdx = sec.subsections.findIndex(x => x.id === dragState.subId);
-            const toIdx = sec.subsections.findIndex(x => x.id === targetSubId);
-            dragState = null;
-            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
-            const [moved] = sec.subsections.splice(fromIdx, 1);
-            sec.subsections.splice(toIdx, 0, moved);
-            logAudit('Reordered subsections', `Moved "${moved.name}" in "${sec.name}"`);
-            persistState('Order updated');
-        };
-
-        window.handleDragEnd = (e) => {
-            e.currentTarget.classList.remove('opacity-60');
-            document.querySelectorAll('.ring-indigo-500').forEach(el => el.classList.remove('ring-2', 'ring-indigo-500'));
-            dragState = null;
-        };
-
-        function updateRoleUI() {
-            document.body.classList.remove('locked-mode', 'role-admin', 'role-user', 'role-viewer');
-            if (!isUnlocked || currentRole === 'viewer') {
-                document.body.classList.add('locked-mode', 'role-viewer');
-            } else if (currentRole === 'user') {
-                document.body.classList.add('role-user');
-            } else {
-                document.body.classList.add('role-admin');
-            }
-            const badge = document.getElementById('currentUserBadge');
-            if (badge) {
-                const roleLabel = currentRole === 'admin' ? 'Admin' : currentRole === 'user' ? 'User' : 'Viewer';
-                badge.textContent = currentUser ? `${currentUser} (${roleLabel})` : '';
-            }
-        }
-
-        function logAudit(action, details = '') {
-            if (!Array.isArray(state.auditLog)) state.auditLog = [];
-            state.auditLog.unshift({
-                id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                user: currentUser || 'Unknown',
-                action,
-                details,
-                at: new Date().toISOString()
-            });
-            if (state.auditLog.length > 100) state.auditLog = state.auditLog.slice(0, 100);
+            return changed;
         }
 
         function renderColorPicker(containerId, hiddenInputId, selectedColor = 'slate') {
@@ -1011,14 +865,25 @@
                     await setDoc(docRef, state);
                     if (toastMsg) showToast(toastMsg);
                 } catch (err) {
-                    console.error("Save error:", err);
-                    setSyncStatus('offline', 'Local only');
-                    showToast('Saved locally (sync error)');
+                    console.error("Failed to save state:", err);
+                    showToast('Save failed — saved locally');
+                    try { localStorage.setItem('pulseboard_state', JSON.stringify(state)); } catch (_) {}
                 }
             } else {
                 try { localStorage.setItem('pulseboard_state', JSON.stringify(state)); } catch (_) {}
                 if (toastMsg) showToast(toastMsg);
             }
+        }
+
+        function formatRecentUpdate(item) {
+            if (!isUnlocked || document.body.classList.contains('dakboard-mode')) return '';
+            if (!item || !item.lastUpdatedBy || !item.lastUpdatedAt) return '';
+            const updatedMs = new Date(item.lastUpdatedAt).getTime();
+            if (isNaN(updatedMs)) return '';
+            const twoHoursMs = 2 * 60 * 60 * 1000;
+            if (Date.now() - updatedMs > twoHoursMs) return '';
+            const timeStr = new Date(updatedMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            return `<div class="edit-only text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Updated by ${escapeHtml(item.lastUpdatedBy)} at ${timeStr}</div>`;
         }
 
         function render() {
@@ -1193,6 +1058,7 @@
                     const itemsHtml = items.map(item => {
                         const completedCount = (item.downloads ? 1 : 0) + (item.notifications ? 1 : 0) + (item.chargeLetter ? 1 : 0);
                         const hasCCS = /\(?\bccs\b\)?/i.test(String(item.title || ''));
+                        const roleType = classifyHearingRole(item.title);
                         const statusStyle = completedCount === 3
                             ? {
                                 card: 'border-l-4 border-l-emerald-500 border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30',
@@ -1217,6 +1083,7 @@
                                     <div class="flex flex-wrap items-center gap-2">
                                         ${hasCCS ? '<span class="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" title="CCS"></span>' : ''}
                                         <div class="font-bold text-sm leading-snug text-slate-900 dark:text-slate-100 truncate">${escapeHtml(item.title)}</div>
+                                        ${roleType === 'other' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200" title="No PO or CCS keyword found">Other</span>' : ''}
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${statusStyle.badge}">${statusStyle.label}</span>
                                     </div>
                                     ${formatRecentUpdate(item)}
@@ -2649,6 +2516,13 @@ function resetAllToZero() {
         }
 
         initFirebase();
+
+        // Check every minute so open dashboards auto-tally & clear hearings at 12:00 PM (1200 hrs)
+        setInterval(() => {
+            if (pruneExpiredHearings()) {
+                persistState('Completed hearings tallied & cleared (1200 hrs)');
+            }
+        }, 60 * 1000);
     </script>
 </body>
 </html>
