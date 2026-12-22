@@ -148,6 +148,13 @@
                     <h1 class="text-lg font-extrabold tracking-tight leading-tight">PulseBoard</h1>
                     <div class="flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         <span id="liveClock">—</span>
+                        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]">
+                            <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="syncStatusText">Online • Syncing</span>
+                        </span>
+                        <span id="dakboardLastUpdated" class="hidden px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+                            Last Updated: —
+                        </span>
                         <span id="roleBadge" class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase text-[10px]">Viewer</span>
                     </div>
                 </div>
@@ -381,7 +388,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Passcode</label>
-                    <input id="loginPassInput" type="password" placeholder="Default: 1234" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <input id="loginPassInput" type="password" placeholder="" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
                 </div>
                 <p id="loginError" class="hidden text-xs font-semibold text-rose-500"></p>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
@@ -746,7 +753,7 @@
         function openUnlockModal() {
             const select = document.getElementById('loginUserSelect');
             const users = ensureUsersList();
-            select.innerHTML = users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)} (${escapeHtml(u.role)})</option>`).join('');
+            select.innerHTML = users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}</option>`).join('');
             document.getElementById('loginPassInput').value = '';
             document.getElementById('loginError').classList.add('hidden');
             document.getElementById('unlockModal').classList.remove('hidden');
@@ -759,7 +766,7 @@
             const user = ensureUsersList().find(u => u.username === username);
             const errEl = document.getElementById('loginError');
             if (!user || user.passcode !== pass) {
-                errEl.textContent = 'Incorrect passcode. (Default Brian: 1234)';
+                errEl.textContent = 'Incorrect passcode.';
                 errEl.classList.remove('hidden');
                 return;
             }
@@ -793,45 +800,97 @@
             applyCurrentView();
         }
 
-        function switchToView(viewName) {
-            currentView = viewName;
+        function switchToView(view) {
+            currentView = view;
             applyCurrentView();
         }
 
         function applyCurrentView() {
-            const gateEl = document.getElementById('lockedGate');
-            const mainEl = document.getElementById('sectionsGrid');
-            const emptyEl = document.getElementById('emptyState');
-            const hearingsEl = document.getElementById('hearingsView');
-            const detailsEl = document.getElementById('detailsView');
-            const label = document.getElementById('switchViewLabel');
+            const lockedGate = document.getElementById('lockedGate');
+            const sectionsGrid = document.getElementById('sectionsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const hearingsView = document.getElementById('hearingsView');
+            const detailsView = document.getElementById('detailsView');
+            const switchLabel = document.getElementById('switchViewLabel');
 
-            if (gateEl) gateEl.classList.add('hidden');
-            if (mainEl) mainEl.classList.add('hidden');
-            if (emptyEl) emptyEl.classList.add('hidden');
-            if (hearingsEl) hearingsEl.classList.add('hidden');
-            if (detailsEl) detailsEl.classList.add('hidden');
+            const isLocked = currentRole === 'locked' && !isDakboardMode;
 
-            // Hide all data on the main page when signed out (except DAKboard links)
-            if (currentRole === 'locked' && !isDakboardMode) {
-                if (gateEl) gateEl.classList.remove('hidden');
-                lucide.createIcons();
+            if (isLocked) {
+                if (lockedGate) lockedGate.classList.remove('hidden');
+                if (sectionsGrid) sectionsGrid.classList.add('hidden');
+                if (emptyState) emptyState.classList.add('hidden');
+                if (hearingsView) hearingsView.classList.add('hidden');
+                if (detailsView) detailsView.classList.add('hidden');
+                updateLastUpdatedBadge();
                 return;
             }
 
+            if (lockedGate) lockedGate.classList.add('hidden');
+
             if (currentView === 'hearings') {
-                if (hearingsEl) hearingsEl.classList.remove('hidden');
-                if (label) label.textContent = 'Main Board';
-                renderHearings();
+                if (sectionsGrid) sectionsGrid.classList.add('hidden');
+                if (emptyState) emptyState.classList.add('hidden');
+                if (hearingsView) hearingsView.classList.remove('hidden');
+                if (detailsView) detailsView.classList.add('hidden');
+                if (switchLabel) switchLabel.textContent = 'Main Board';
             } else if (currentView === 'details') {
-                if (detailsEl) detailsEl.classList.remove('hidden');
-                if (label) label.textContent = 'Hearings Board';
-                renderDetails();
+                if (sectionsGrid) sectionsGrid.classList.add('hidden');
+                if (emptyState) emptyState.classList.add('hidden');
+                if (hearingsView) hearingsView.classList.add('hidden');
+                if (detailsView) detailsView.classList.remove('hidden');
+                if (switchLabel) switchLabel.textContent = 'Hearings Board';
             } else {
-                if (mainEl) mainEl.classList.remove('hidden');
-                if (!state.sections.length && emptyEl) emptyEl.classList.remove('hidden');
-                if (label) label.textContent = 'Hearings Board';
+                if (sectionsGrid) sectionsGrid.classList.remove('hidden');
+                if (hearingsView) hearingsView.classList.add('hidden');
+                if (detailsView) detailsView.classList.add('hidden');
+                if (switchLabel) switchLabel.textContent = 'Hearings Board';
+                if (emptyState) {
+                    if (!Array.isArray(state.sections) || !state.sections.length) {
+                        emptyState.classList.remove('hidden');
+                    } else {
+                        emptyState.classList.add('hidden');
+                    }
+                }
             }
+
+            render();
+        }
+
+        function updateLastUpdatedBadge() {
+            const el = document.getElementById('dakboardLastUpdated');
+            if (!el) return;
+            el.classList.remove('hidden');
+            const scope = currentView === 'hearings' ? 'hearings' : (currentView === 'details' ? 'details' : 'main');
+            el.textContent = `Last Updated: ${getLastUpdatedLabel(scope)}`;
+        }
+
+        function setSyncStatus(mode) {
+            const badge = document.getElementById('syncStatusBadge');
+            const dot = document.getElementById('syncStatusDot');
+            const text = document.getElementById('syncStatusText');
+            if (!badge || !dot || !text) return;
+            if (mode === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping';
+                text.textContent = 'Syncing...';
+            } else if (mode === 'offline') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+                text.textContent = 'Offline';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+                text.textContent = 'Online • Synced';
+            }
+        }
+
+        // ===== RENDERERS =====
+        function render() {
+            syncPendingHearingsToMainBoard();
+            renderMainBoard();
+            if (currentView === 'hearings') renderHearings();
+            if (currentView === 'details') renderDetails();
+            updateLastUpdatedBadge();
             lucide.createIcons();
         }
 
@@ -2413,6 +2472,7 @@ function resetMainBoardToZero() {
 
                     window._saveStateFn = async (nextState) => {
                         if (!auth.currentUser) return;
+                        setSyncStatus('syncing');
                         try {
                             const payload = JSON.parse(JSON.stringify(nextState));
                             // Keep hearings compatible with the live GitHub portal's chief/safety format
@@ -2447,8 +2507,11 @@ function resetMainBoardToZero() {
                                 payload.hearings = Object.values(merged);
                             }
                             await setDoc(stateDocRef, payload, { merge: true });
+                            setSyncStatus('online');
+                            updateLastUpdatedBadge();
                         } catch (err) {
                             console.error('Failed to save PulseBoard state:', err);
+                            setSyncStatus('offline');
                             setDbStatus(`Save failed: ${err.message}`, true);
                         }
                     };
@@ -2523,6 +2586,7 @@ function resetMainBoardToZero() {
                             if (data.auditLog) state.auditLog = toArray(data.auditLog);
                             // Keep existing live hearings visible without auto-pruning on initial load
                             pruneExpiredPermanentDetails();
+                            setSyncStatus('online');
                             render();
                             applyCurrentView();
                             const banner = document.getElementById('firestoreStatusBanner');
@@ -2530,18 +2594,22 @@ function resetMainBoardToZero() {
                         } else {
                             const msg = `No existing document found at ${stateDocRef.path}.`;
                             console.warn(msg);
+                            setSyncStatus('offline');
                             setDbStatus(msg, true);
                         }
                     }, (err) => {
                         console.error('Firestore listener error:', err);
+                        setSyncStatus('offline');
                         setDbStatus(`Firestore error: ${err.message}`, true);
                     });
                 }
             } catch (err) {
                 console.error('Firebase init error:', err);
+                setSyncStatus('offline');
                 setDbStatus(`Firebase sign-in error: ${err.message}`, true);
             }
         } else {
+            setSyncStatus('offline');
             setDbStatus('Firestore config not found. Running in local in-memory mode.', true);
         }
     </script>
