@@ -33,7 +33,12 @@
 
         /* Enhanced 65-inch TV / Distance Readability & Clean DAKboard Embed */
         html:has(body.dakboard-mode),
-        body.dakboard-mode {
+        body.dakboard-mode,
+        body.dakboard-mode #sectionsGrid,
+        body.dakboard-mode #hearingsView,
+        body.dakboard-mode #detailsView,
+        body.dakboard-mode #hearingsDynamicList,
+        body.dakboard-mode #detailsDynamicList {
             background: transparent !important;
             background-color: transparent !important;
         }
@@ -99,7 +104,7 @@
         }
         body.dakboard-mode #sectionsGrid section > div:first-child,
         body.dakboard-mode #hearingsDynamicList section > div:first-child {
-            top: 0;
+            top: 0 !important;
         }
         body.dakboard-mode header .max-w-7xl {
             max-width: 100% !important;
@@ -125,13 +130,22 @@
             font-size: 0.9rem !important;
             padding: 0.25rem 0.6rem !important;
         }
-        /* Sticky section headers during scroll */
-        #sectionsGrid section > div:first-child,
-        #hearingsDynamicList section > div:first-child {
-            position: sticky;
-            top: 4.5rem;
-            z-index: 15;
-            backdrop-filter: blur(8px);
+        body.dakboard-mode #sectionsGrid {
+            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)) !important;
+            gap: 2.25rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section {
+            border-radius: 1.75rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section h2 {
+            font-size: 1.6rem !important;
+            line-height: 1.2 !important;
+        }
+        body.dakboard-mode #sectionsGrid section .px-5.py-3\.5 {
+            padding: 0.75rem 1.25rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section .p-4 {
+            padding: 1.25rem 1.5rem !important;
         }
         body.dakboard-mode #sectionsGrid section > div:first-child,
         body.dakboard-mode #hearingsDynamicList section > div:first-child {
@@ -1132,1373 +1146,159 @@
         function renderHearings() {
             const container = document.getElementById('hearingsDynamicList');
             if (!container) return;
-            try {
-                if (!Array.isArray(state.hearings) || !state.hearings.length) {
-                    container.innerHTML = `<div class="col-span-full text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No upcoming hearings scheduled.</div>`;
-                    return;
-                }
-                const sorted = [...state.hearings].sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
-                container.innerHTML = sorted.map(list => {
-                    const cases = Array.isArray(list?.cases) ? list.cases : (list?.cases && typeof list.cases === 'object' ? Object.values(list.cases) : []);
-                    const typeTitle = list.type === 'chiefs' ? "Chief's Hearing" : "Safety Director's Hearing";
-                    const prepBadge = list.prepDate ? `Case Prep: ${escapeHtml(formatDateMMDDYYYY(list.prepDate))}` : 'Case Prep: DATE TBD';
-                    const rawKeys = Object.keys(list || {}).join(', ');
-                    const canEdit = currentRole !== 'locked';
-                    const isAdmin = currentRole === 'admin';
-                    return `
-                        <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
-                            <div class="rounded-t-3xl px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-violet-50/95 dark:bg-violet-950/90">
-                                <div>
-                                    <h3 class="font-extrabold text-base text-violet-900 dark:text-violet-200">${typeTitle}</h3>
-                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                                        ${isAdmin
-                                            ? `<button type="button" onclick="editHearingDate('${list.id}')" class="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-violet-300 dark:border-violet-700 hover:bg-violet-100 dark:hover:bg-violet-900/40 text-violet-700 dark:text-violet-300 transition" title="Click to edit Hearing Date">${escapeHtml(formatDateMMDDYYYY(list.date) || 'Set Date')}</button>`
-                                            : `<span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${escapeHtml(formatDateMMDDYYYY(list.date) || 'DATE TBD')}</span>`}
-                                        <span class="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${prepBadge}</span>
-                                    </div>
-                                </div>
-                                <span class="px-2.5 py-1 rounded-full bg-violet-600 text-white text-xs font-bold">${cases.length} case(s)</span>
-                            </div>
-                            <div class="p-4 space-y-2.5">
-                                ${cases.length === 0 ? `<div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">No cases found inside this hearing object. Keys: <strong>${escapeHtml(rawKeys)}</strong></div>` : ''}
-                                ${cases.map((c, cIdx) => {
-                                    const extractCaseName = (obj) => {
-                                        if (typeof obj === 'string') return obj;
-                                        if (!obj || typeof obj !== 'object') return 'Unnamed';
-                                        return obj.name || obj.label || obj.title || obj.person || obj.officer || obj.text || obj.displayName || obj.entry ||
-                                            Object.values(obj).find(v => typeof v === 'string' && v.trim() && !/^(case_|hr_)/i.test(v)) || 'Unnamed';
-                                    };
-                                    const caseName = extractCaseName(c);
-                                    const dl = Boolean(c?.downloads);
-                                    const notif = Boolean(c?.notifications);
-                                    const cl = Boolean(c?.chargeLetter);
-                                    const doneCount = (dl ? 1 : 0) + (notif ? 1 : 0) + (cl ? 1 : 0);
-                                    const statusClasses = doneCount === 3
-                                        ? 'bg-emerald-50/80 dark:bg-emerald-950/25 border-emerald-300 dark:border-emerald-800'
-                                        : (doneCount > 0
-                                            ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-300 dark:border-amber-800'
-                                            : 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60');
-                                    const role = classifyHearingRole(caseName);
-                                    const roleBadge = role === 'dispatcher'
-                                        ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 text-[10px] font-bold">CCS</span>`
-                                        : (role === 'patrol'
-                                            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-[10px] font-bold">PO</span>`
-                                            : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300 text-[10px] font-bold">Other</span>`);
-                                    return `
-                                        <div class="p-3 rounded-2xl border ${statusClasses} space-y-2">
-                                            <div class="flex items-center justify-between gap-2">
-                                                <div class="font-semibold text-sm flex items-center gap-2 min-w-0">
-                                                    <span class="truncate">${escapeHtml(caseName)}</span>
-                                                    ${roleBadge}
-                                                </div>
-                                                <div class="flex items-center gap-1.5 shrink-0">
-                                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300">${doneCount}/3</span>
-                                                    ${isAdmin ? `<button type="button" onclick="openDeleteHearingModal('${list.id}', ${cIdx})" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100/70 dark:hover:bg-rose-900/40 transition" title="Remove case"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
-                                                </div>
-                                            </div>
-                                            <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
-                                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                                    <input type="checkbox" ${dl ? 'checked' : ''} ${canEdit ? '' : 'disabled'} onchange="toggleHearingTask('${list.id}', ${cIdx}, 'downloads', this.checked)" class="w-4 h-4 rounded accent-emerald-600" />
-                                                    <span>Downloads</span>
-                                                </label>
-                                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                                    <input type="checkbox" ${notif ? 'checked' : ''} ${canEdit ? '' : 'disabled'} onchange="toggleHearingTask('${list.id}', ${cIdx}, 'notifications', this.checked)" class="w-4 h-4 rounded accent-emerald-600" />
-                                                    <span>Notifications</span>
-                                                </label>
-                                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                                    <input type="checkbox" ${cl ? 'checked' : ''} ${canEdit ? '' : 'disabled'} onchange="toggleHearingTask('${list.id}', ${cIdx}, 'chargeLetter', this.checked)" class="w-4 h-4 rounded accent-emerald-600" />
-                                                    <span>Charge Letter</span>
-                                                </label>
-                                            </div>
-                                            <div>
-                                                <input type="text" value="${escapeHtml(c?.notes || '')}" ${canEdit ? '' : 'disabled'} onchange="updateHearingNote('${list.id}', ${cIdx}, this.value)" placeholder="Add a note..." class="w-full px-3 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-violet-500" />
-                                            </div>
-                                            ${formatRecentUpdate(c)}
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </section>
-                    `;
-                }).join('');
-            } catch (err) {
-                console.error('renderHearings error:', err);
-                container.innerHTML = `<div class="col-span-full p-6 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-sm font-semibold">Hearings render error: ${escapeHtml(err.message)}</div>`;
+
+            const hearings = Array.isArray(state.hearings) ? state.hearings : [];
+            if (!hearings.length) {
+                container.innerHTML = `<div class="col-span-full text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No upcoming hearings scheduled.</div>`;
+                return;
             }
+
+            container.innerHTML = hearings.map(list => {
+                const isSafety = normalizeHearingType(list.type) === 'safety';
+                const title = isSafety ? "Safety Director's Hearing" : "Chief's Hearing";
+                const cases = Array.isArray(list.cases) ? list.cases : [];
+                return `
+                    <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
+                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base font-extrabold tracking-tight">${escapeHtml(title)}</h3>
+                                <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(formatDateMMDDYYYY(list.date) || 'Date TBD')}${list.prepDate ? ` • Prep: ${escapeHtml(formatDateMMDDYYYY(list.prepDate))}` : ''}</div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isSafety ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300'}">${cases.length}</span>
+                        </div>
+                        <div class="p-4 space-y-2.5">
+                            ${cases.length ? cases.map((c, idx) => `
+                                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                                    <span class="text-sm font-semibold">${idx + 1}. ${escapeHtml(getHearingCaseName(c))}</span>
+                                </div>
+                            `).join('') : `<div class="text-xs text-slate-400 italic">No cases listed.</div>`}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        function getLastUpdatedLabel(scope) {
+            const now = new Date();
+            const d = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`;
+            const t = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            return `${d} ${t}`;
+        }
+
+        function renderMainBoard() {
+            const grid = document.getElementById('sectionsGrid');
+            const emptyState = document.getElementById('emptyState');
+            if (!grid) return;
+
+            const sections = Array.isArray(state.sections) ? state.sections : [];
+            if (!sections.length) {
+                grid.innerHTML = '';
+                if (emptyState && currentView === 'main') emptyState.classList.remove('hidden');
+                return;
+            }
+            if (emptyState) emptyState.classList.add('hidden');
+
+            const isEditable = currentRole !== 'locked';
+            grid.innerHTML = sections.map(sec => {
+                const subs = Array.isArray(sec.subs) ? sec.subs : [];
+                return `
+                    <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
+                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
+                            <h2 class="text-base font-extrabold tracking-tight">${escapeHtml(sec.title || sec.name || 'Section')}</h2>
+                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-bold">${subs.length}</span>
+                        </div>
+                        <div class="p-4 space-y-2.5">
+                            ${subs.map(sub => `
+                                <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-semibold leading-snug">${escapeHtml(sub.label || sub.name || '')}</div>
+                                        ${formatRecentUpdate(sub)}
+                                    </div>
+                                    <input type="number" value="${Number(sub.value) || 0}" ${isEditable ? '' : 'readonly'}
+                                        onchange="updateSubValue('${escapeHtml(sec.id)}','${escapeHtml(sub.id)}',this.value)"
+                                        class="w-16 text-right font-extrabold text-xl bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg tabular-nums shrink-0" />
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        function updateSubValue(secId, subId, rawVal) {
+            if (!requireSignedIn()) return;
+            const sec = (state.sections || []).find(s => s.id === secId);
+            const sub = sec && (sec.subs || []).find(x => x.id === subId);
+            if (!sub) return;
+            sub.value = Math.max(0, parseInt(rawVal, 10) || 0);
+            sub.lastUpdatedBy = currentUser;
+            sub.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated "${sub.label}"`, `Set to ${sub.value}`);
+            persistState();
+            render();
         }
 
         function renderDetails() {
             const container = document.getElementById('detailsDynamicList');
             if (!container) return;
-            try {
-                if (!Array.isArray(state.details) || !state.details.length) {
-                    container.innerHTML = `<div class="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No detail assignments currently tracked.</div>`;
-                    return;
-                }
-                const sorted = [...state.details].sort((a, b) => String(a?.startDate || '').localeCompare(String(b?.startDate || '')));
-                container.innerHTML = sorted.map(item => {
-                    const { elapsed, remaining, endDateFormatted } = getDetailMetrics(item.startDate);
-                    const remText = remaining >= 0 ? `${remaining} days left` : `${Math.abs(remaining)} days over`;
-                    const typeLabel = item.assignmentType === 'permanent' ? 'Permanent' : 'Temporary';
-                    const canEdit = currentRole !== 'locked';
-                    return `
-                        <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                    <div class="flex items-center gap-2">
-                                        <h3 class="font-extrabold text-base">${escapeHtml(item.name || 'Unnamed')}</h3>
-                                        <span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 text-[10px] font-bold uppercase">${typeLabel}</span>
-                                    </div>
-                                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Start: ${escapeHtml(formatDateMMDDYYYY(item.startDate) || '—')} • Day ${Math.max(0, elapsed)}</div>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center gap-2">
-                                        <span class="${remaining >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400'}">${remText}</span>
-                                        <span class="text-slate-400">|</span>
-                                        <span>120th Day: ${endDateFormatted}</span>
-                                    </div>
-                                    <button type="button" onclick="deleteDetailItem('${item.id}')" class="admin-only p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30" title="Delete">
-                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                                <div>
-                                    <label class="block font-semibold text-slate-500 mb-1">DN Number</label>
-                                    <input type="text" value="${escapeHtml(item.dnNumber || '')}" ${canEdit ? '' : 'disabled'} onchange="updateDetailField('${item.id}', 'dnNumber', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
-                                </div>
-                                <div>
-                                    <label class="block font-semibold text-slate-500 mb-1">From</label>
-                                    <input type="text" value="${escapeHtml(item.currentAssignment || '')}" ${canEdit ? '' : 'disabled'} onchange="updateDetailField('${item.id}', 'currentAssignment', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
-                                </div>
-                                <div>
-                                    <label class="block font-semibold text-slate-500 mb-1">Detail</label>
-                                    <input type="text" value="${escapeHtml(item.detailAssignment || '')}" ${canEdit ? '' : 'disabled'} onchange="updateDetailField('${item.id}', 'detailAssignment', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" />
-                                </div>
-                            </div>
-                            <div class="text-xs">
-                                <label class="block font-semibold text-slate-500 mb-1">Notes</label>
-                                <input type="text" value="${escapeHtml(item.notes || '')}" ${canEdit ? '' : 'disabled'} onchange="updateDetailField('${item.id}', 'notes', this.value)" class="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" placeholder="Add a note..." />
-                            </div>
-                            ${formatRecentUpdate(item)}
-                        </div>
-                    `;
-                }).join('');
-            } catch (err) {
-                console.error('renderDetails error:', err);
-                container.innerHTML = `<div class="p-6 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-sm font-semibold">Details render error: ${escapeHtml(err.message)}</div>`;
-            }
-        }
-        function renderMainBoard() {
-            const grid = document.getElementById('sectionsGrid');
-            const empty = document.getElementById('emptyState');
-            if (!grid) return;
-            try {
-                if (!Array.isArray(state.sections) || !state.sections.length) {
-                    grid.innerHTML = '';
-                    if (currentView === 'main' && empty) empty.classList.remove('hidden');
-                    return;
-                }
-                if (empty) empty.classList.add('hidden');
-
-                const isAdmin = currentRole === 'admin';
-                const canEdit = currentRole !== 'locked';
-
-                grid.innerHTML = state.sections.map((sec, sIdx) => {
-                    const subsArr = Array.isArray(sec?.subs)
-                        ? sec.subs
-                        : (sec?.subs && typeof sec.subs === 'object' ? Object.values(sec.subs) : []);
-                    const colorMap = {
-                        indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
-                        teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
-                        amber: '#f59e0b', orange: '#f97316', red: '#ef4444', rose: '#f43f5e',
-                        pink: '#ec4899', purple: '#a855f7', violet: '#8b5cf6', slate: '#64748b'
-                    };
-                    const rawColor = String(sec?.color || '').trim().toLowerCase();
-                    const accentHex = rawColor.startsWith('#') ? rawColor : (colorMap[rawColor] || '');
-                    const cardStyle = accentHex ? `style="border-top: 4px solid ${escapeHtml(accentHex)};"` : '';
-                    const headerStyle = accentHex ? `style="background-color: ${escapeHtml(accentHex)}18;"` : '';
-                    const titleStyle = accentHex ? `style="color: ${escapeHtml(accentHex)};"` : '';
-                    const plusStyle = accentHex ? `style="background-color: ${escapeHtml(accentHex)};"` : '';
-                    return `
-                <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col"
-                    ${cardStyle}
-                    draggable="${isAdmin}"
-                    ondragstart="handleSectionDragStart(event, ${sIdx})"
-                    ondragover="handleDragOver(event)"
-                    ondragleave="handleDragLeave(event)"
-                    ondrop="handleSectionDrop(event, ${sIdx})"
-                    ondragend="handleDragEnd(event)">
-                    <div class="rounded-t-3xl px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/95 dark:bg-slate-900/95" ${headerStyle}>
-                        <div class="flex items-center gap-2 min-w-0">
-                            ${isAdmin ? `<i data-lucide="grip-vertical" class="w-4 h-4 text-slate-400 cursor-grab shrink-0"></i>` : ''}
-                            <h2 class="font-extrabold text-base truncate" ${titleStyle}>${escapeHtml(sec?.title || sec?.name || 'Untitled')}</h2>
-                        </div>
-                        <div class="admin-only flex items-center gap-1 shrink-0">
-                            <button onclick="openAddSubModal('${sec.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30" title="Add Subsection">
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                            </button>
-                            <button onclick="deleteSection('${sec.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30" title="Delete Section">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="p-4 space-y-2.5 flex-1">
-                        ${subsArr.map((sub, subIdx) => `
-                            <div class="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60"
-                                draggable="${canEdit}"
-                                ondragstart="handleSubDragStart(event, '${sec.id}', ${subIdx})"
-                                ondragover="handleDragOver(event)"
-                                ondragleave="handleDragLeave(event)"
-                                ondrop="handleSubDrop(event, '${sec.id}', ${subIdx})"
-                                ondragend="handleDragEnd(event)">
-                                <div class="min-w-0 flex-1 flex items-center gap-2">
-                                    ${canEdit ? `<i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-slate-400 cursor-grab shrink-0"></i>` : ''}
-                                    <div class="min-w-0">
-                                        <div class="text-sm font-semibold leading-snug break-words">${escapeHtml(sub?.label || sub?.name || '')}</div>
-                                        ${formatRecentUpdate(sub)}
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button onclick="adjustSub('${sec.id}', '${sub.id}', -1)" class="edit-only w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 font-bold text-sm">−</button>
-                                    <input type="number" value="${sub?.value ?? 0}" onchange="setSubValue('${sec.id}', '${sub.id}', this.value)" ${canEdit ? '' : 'disabled'}
-                                        class="w-12 text-center font-extrabold text-base tabular-nums bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg" />
-                                    <button onclick="adjustSub('${sec.id}', '${sub.id}', 1)" class="edit-only w-7 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm" ${plusStyle}>+</button>
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                </section>`;
-                }).join('');
-            } catch (err) {
-                console.error('renderMainBoard error:', err);
-                grid.innerHTML = `<div class="col-span-full p-6 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-sm font-semibold">Render error: ${escapeHtml(err.message)}</div>`;
-            }
-        }
-
-        function updateDetailType(itemId, nextType) {
-            if (!requireAdmin()) return;
-            const item = state.details.find(x => x.id === itemId);
-            if (!item) return;
-            item.assignmentType = nextType === 'permanent' ? 'permanent' : 'temporary';
-            item.lastUpdatedBy = currentUser;
-            item.lastUpdatedAt = new Date().toISOString();
-            pruneExpiredPermanentDetails();
-            persistState();
-            render();
-            showToast('Assignment type updated');
-        }
-
-        function addDetailItem(e) {
-            e.preventDefault();
-            if (!requireAdmin()) return;
-            const name = document.getElementById('detailNameInput').value.trim();
-            const startDate = document.getElementById('detailStartDateInput').value;
-            const assignmentType = document.getElementById('detailTypeSelect').value;
-            const dnNumber = document.getElementById('detailDnInput').value.trim();
-            const currentAssignment = document.getElementById('detailFromInput').value.trim();
-            const detailAssignment = document.getElementById('detailToInput').value.trim();
-            const notes = document.getElementById('detailNotesInput').value.trim();
-            if (!name || !startDate) {
-                showToast('Please enter a name and start date');
+            const details = Array.isArray(state.details) ? state.details : [];
+            if (!details.length) {
+                container.innerHTML = `<div class="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No active detail assignments.</div>`;
                 return;
             }
-            if (!Array.isArray(state.details)) state.details = [];
-            state.details.push({
-                id: 'det_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                name,
-                startDate,
-                assignmentType: assignmentType === 'permanent' ? 'permanent' : 'temporary',
-                dnNumber,
-                currentAssignment,
-                detailAssignment,
-                notes,
-                lastUpdatedBy: currentUser,
-                lastUpdatedAt: new Date().toISOString()
-            });
-            document.getElementById('detailNameInput').value = '';
-            document.getElementById('detailStartDateInput').value = '';
-            document.getElementById('detailDnInput').value = '';
-            document.getElementById('detailFromInput').value = '';
-            document.getElementById('detailToInput').value = '';
-            document.getElementById('detailNotesInput').value = '';
-            logAudit(`Added detail "${name}"`, `Start: ${formatDateMMDDYYYY(startDate)} (${assignmentType})`);
-            pruneExpiredPermanentDetails();
-            persistState();
-            render();
-            showToast(`Added detail for ${name}`);
-        }
-
-        function deleteDetailItem(itemId) {
-            if (!requireAdmin()) return;
-            const removed = state.details.find(x => x.id === itemId);
-            state.details = state.details.filter(x => x.id !== itemId);
-            if (removed) logAudit(`Deleted detail "${removed.name}"`, `Start: ${removed.startDate}`);
-            persistState();
-            render();
-            showToast('Detail entry deleted');
-        }
-
-        function updateDetailField(itemId, field, value) {
-            if (!requireSignedIn()) return;
-            const item = state.details.find(x => x.id === itemId);
-            if (!item) return;
-            const trimmed = String(value || '').trim();
-            if (item[field] === trimmed) return;
-            item[field] = trimmed;
-            item.lastUpdatedBy = currentUser;
-            item.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Updated detail ${field} for "${item.name}"`, trimmed || 'cleared');
-            persistState();
-            render();
-        }
-
-        // ===== MAIN BOARD ACTIONS =====
-        function adjustSub(secId, subId, delta) {
-            if (!requireSignedIn()) return;
-            const sec = state.sections.find(s => s && s.id === secId);
-            if (!sec || !Array.isArray(sec.subs)) return;
-            const sub = sec.subs.find(x => x && x.id === subId);
-            if (!sub) return;
-            const nextVal = Math.max(0, (Number(sub.value) || 0) + delta);
-            sub.value = nextVal;
-            sub.lastUpdatedBy = currentUser;
-            sub.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Adjusted "${sub.label}" in ${sec.title}`, `${delta > 0 ? '+' : ''}${delta} → ${nextVal}`);
-            persistState();
-            render();
-        }
-
-        function setSubValue(secId, subId, rawVal) {
-            if (!requireSignedIn()) return;
-            const sec = state.sections.find(s => s && s.id === secId);
-            if (!sec || !Array.isArray(sec.subs)) return;
-            const sub = sec.subs.find(x => x && x.id === subId);
-            if (!sub) return;
-            const nextVal = Math.max(0, parseInt(rawVal, 10) || 0);
-            if (sub.value === nextVal) return;
-            sub.value = nextVal;
-            sub.lastUpdatedBy = currentUser;
-            sub.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Set "${sub.label}" in ${sec.title}`, `→ ${nextVal}`);
-            persistState();
-            render();
-        }
-
-        function openAddSectionModal() {
-            if (!requireAdmin()) return;
-            document.getElementById('newSectionTitle').value = '';
-            document.getElementById('sectionModal').classList.remove('hidden');
-        }
-
-        function handleAddSection(e) {
-            e.preventDefault();
-            if (!requireAdmin()) return;
-            const title = document.getElementById('newSectionTitle').value.trim();
-            if (!title) return;
-            state.sections.push({
-                id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                title,
-                subs: []
-            });
-            closeModal('sectionModal');
-            logAudit(`Added section "${title}"`);
-            persistState();
-            render();
-            applyCurrentView();
-        }
-
-        function deleteSection(secId) {
-            if (!requireAdmin()) return;
-            const removed = state.sections.find(s => s && s.id === secId);
-            state.sections = state.sections.filter(s => s && s.id !== secId);
-            if (removed) logAudit(`Deleted section "${removed.title}"`);
-            persistState();
-            render();
-            applyCurrentView();
-        }
-
-        function openAddSubModal(secId) {
-            if (!requireAdmin()) return;
-            document.getElementById('subModalSectionId').value = secId;
-            document.getElementById('newSubLabel').value = '';
-            document.getElementById('subModal').classList.remove('hidden');
-        }
-
-        function handleAddSub(e) {
-            e.preventDefault();
-            if (!requireAdmin()) return;
-            const secId = document.getElementById('subModalSectionId').value;
-            const label = document.getElementById('newSubLabel').value.trim();
-            if (!label) return;
-            const sec = state.sections.find(s => s && s.id === secId);
-            if (!sec) return;
-            if (!Array.isArray(sec.subs)) sec.subs = [];
-            sec.subs.push({
-                id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                label,
-                value: 0,
-                lastUpdatedBy: currentUser,
-                lastUpdatedAt: new Date().toISOString()
-            });
-            closeModal('subModal');
-            logAudit(`Added subsection "${label}" to ${sec.title}`);
-            persistState();
-            render();
-        }
-
-        // ===== HEARINGS ACTIONS =====
-        function addHearingList() {
-            if (!requireAdmin()) return;
-            const type = document.getElementById('hearingTypeSelect').value;
-            const date = document.getElementById('hearingDateInput').value;
-            const prepDate = document.getElementById('hearingPrepDateInput').value || '';
-            const raw = document.getElementById('hearingBulkInput').value;
-            if (!date) { showToast('Please select a hearing date'); return; }
-            const lines = raw.split(/\r?\n/).map(l => l.trim().replace(/^\d+[\.\)]\s*|^[-•*]\s*/, '')).filter(Boolean);
-            if (!lines.length) { showToast('Please paste at least one name'); return; }
-            let list = state.hearings.find(h => h && h.type === type && h.date === date);
-            if (!list) {
-                list = { id: 'hr_' + Date.now(), type, date, prepDate, cases: [] };
-                state.hearings.push(list);
-            } else if (prepDate) {
-                list.prepDate = prepDate;
-            }
-            if (!Array.isArray(list.cases)) list.cases = [];
-            for (const name of lines) {
-                list.cases.push({
-                    id: 'case_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                    name,
-                    downloads: false,
-                    notifications: false,
-                    chargeLetter: false,
-                    notes: '',
-                    lastUpdatedBy: currentUser,
-                    lastUpdatedAt: new Date().toISOString()
-                });
-            }
-            document.getElementById('hearingBulkInput').value = '';
-            logAudit(`Added ${lines.length} case(s) to ${type === 'chiefs' ? "Chief's" : "Safety Director's"} Hearing`, `Date: ${date}`);
-            persistState();
-            render();
-            showToast(`Added ${lines.length} case(s)`);
-        }
-
-        function ensureHearingCaseObject(list, cIdx) {
-            if (!list || !Array.isArray(list.cases) || !list.cases[cIdx]) return null;
-            if (typeof list.cases[cIdx] === 'string') {
-                list.cases[cIdx] = {
-                    id: 'case_' + Date.now() + '_' + cIdx,
-                    name: list.cases[cIdx],
-                    downloads: false,
-                    notifications: false,
-                    chargeLetter: false,
-                    notes: ''
-                };
-            }
-            return list.cases[cIdx];
-        }
-
-        function toggleHearingTask(listId, cIdx, field, checked) {
-            if (!requireSignedIn()) return;
-            const list = state.hearings.find(h => h && h.id === listId);
-            const item = ensureHearingCaseObject(list, cIdx);
-            if (!item) return;
-            item[field] = Boolean(checked);
-            item.lastUpdatedBy = currentUser;
-            item.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Updated ${field} for "${item.name || 'case'}"`, checked ? 'Checked' : 'Unchecked');
-            persistState();
-            render();
-        }
-
-        function updateHearingNote(listId, cIdx, value) {
-            if (!requireSignedIn()) return;
-            const list = state.hearings.find(h => h && h.id === listId);
-            const item = ensureHearingCaseObject(list, cIdx);
-            if (!item) return;
-            const trimmed = String(value || '').trim();
-            if ((item.notes || '') === trimmed) return;
-            item.notes = trimmed;
-            item.lastUpdatedBy = currentUser;
-            item.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Updated note for "${item.name || 'case'}"`, trimmed || 'cleared');
-            persistState();
-            render();
-        }
-
-        function editHearingDate(listId) {
-            if (!requireAdmin()) return;
-            const list = state.hearings.find(h => h && h.id === listId);
-            if (!list) return;
-            openPrompt('Update Hearing Date', list.date || getTodayIso(), 'date', (nextDate) => {
-                if (!nextDate) return;
-                list.date = nextDate;
-                logAudit('Updated hearing date', `New date: ${nextDate}`);
-                persistState();
-                render();
-                showToast('Hearing date updated');
-            });
-        }
-
-        function openDeleteHearingModal(listId, cIdx) {
-            if (!requireAdmin()) return;
-            document.getElementById('deleteHearingListId').value = listId;
-            document.getElementById('deleteHearingCaseId').value = String(cIdx);
-            document.getElementById('deleteHearingReason').value = '';
-            document.getElementById('deleteHearingModal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('deleteHearingReason').focus(), 50);
-        }
-
-        function confirmDeleteHearing(e) {
-            e.preventDefault();
-            if (!requireAdmin()) return;
-            const listId = document.getElementById('deleteHearingListId').value;
-            const cIdx = parseInt(document.getElementById('deleteHearingCaseId').value, 10);
-            const reason = document.getElementById('deleteHearingReason').value.trim();
-            if (!reason) { showToast('Please enter a deletion reason'); return; }
-
-            const list = state.hearings.find(h => h && h.id === listId);
-            if (!list || !Array.isArray(list.cases) || isNaN(cIdx) || !list.cases[cIdx]) {
-                closeModal('deleteHearingModal');
-                return;
-            }
-            const removed = list.cases.splice(cIdx, 1)[0];
-            const removedName = typeof removed === 'string'
-                ? removed
-                : (removed?.name || removed?.label || removed?.title || removed?.person || removed?.officer || 'Unnamed case');
-
-            if (list.cases.length === 0) {
-                state.hearings = state.hearings.filter(h => h && h.id !== listId);
-            }
-            logAudit(`Manually removed hearing case "${removedName}"`, `Reason: ${reason} (not counted on Main Board)`);
-            closeModal('deleteHearingModal');
-            persistState();
-            render();
-            showToast('Hearing case removed & logged');
-        }
-
-        // ===== DRAG & DROP REORDERING =====
-        function handleSectionDragStart(e, sIdx) {
-            if (currentRole !== 'admin') return;
-            dragState = { kind: 'section', from: sIdx };
-            e.currentTarget.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-        }
-        function handleSubDragStart(e, secId, subIdx) {
-            if (currentRole === 'locked') return;
-            e.stopPropagation();
-            dragState = { kind: 'sub', secId, from: subIdx };
-            e.currentTarget.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-        }
-        function handleDragOver(e) {
-            if (!dragState) return;
-            e.preventDefault();
-            e.currentTarget.classList.add('drag-over');
-        }
-        function handleDragLeave(e) {
-            e.currentTarget.classList.remove('drag-over');
-        }
-        function handleSectionDrop(e, toIdx) {
-            if (!dragState || dragState.kind !== 'section') return;
-            e.preventDefault();
-            e.currentTarget.classList.remove('drag-over');
-            const [moved] = state.sections.splice(dragState.from, 1);
-            if (moved) state.sections.splice(toIdx, 0, moved);
-            dragState = null;
-            persistState();
-            render();
-        }
-        function handleSubDrop(e, secId, toIdx) {
-            if (!dragState || dragState.kind !== 'sub' || dragState.secId !== secId) return;
-            e.preventDefault();
-            e.stopPropagation();
-            e.currentTarget.classList.remove('drag-over');
-            const sec = state.sections.find(s => s.id === secId);
-            if (sec && Array.isArray(sec.subs)) {
-                const [moved] = sec.subs.splice(dragState.from, 1);
-                if (moved) sec.subs.splice(toIdx, 0, moved);
-                persistState();
-                render();
-            }
-            dragState = null;
-        }
-        function handleDragEnd(e) {
-            e.currentTarget.classList.remove('dragging');
-            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
-            dragState = null;
-        }
-
-        // ===== AUDIT LOG =====
-        function openAuditModal() {
-            if (!requireAdmin()) return;
-            const listEl = document.getElementById('auditList');
-            if (!state.auditLog.length) {
-                listEl.innerHTML = `<p class="text-slate-500 text-center py-8">No audit entries yet.</p>`;
-            } else {
-                listEl.innerHTML = state.auditLog.map(a => `
-                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                        <div class="flex justify-between gap-2 font-bold">
-                            <span>${escapeHtml(a.action)}</span>
-                            <span class="text-slate-500 shrink-0">${new Date(a.at).toLocaleString()}</span>
+            container.innerHTML = details.map(item => {
+                const m = getDetailMetrics(item.startDate);
+                return `
+                    <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-extrabold">${escapeHtml(item.name || '')}</h3>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                ${escapeHtml(item.from || '—')} → ${escapeHtml(item.to || '—')}
+                                ${item.dn ? ` • DN: ${escapeHtml(item.dn)}` : ''}
+                            </div>
+                            ${item.notes ? `<div class="text-xs text-slate-400 mt-1">${escapeHtml(item.notes)}</div>` : ''}
                         </div>
-                        <div class="text-slate-500 dark:text-slate-400 mt-0.5">By ${escapeHtml(a.user)}${a.details ? ' — ' + escapeHtml(a.details) : ''}</div>
+                        <div class="text-right">
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${item.assignmentType === 'permanent' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}">
+                                ${escapeHtml(item.assignmentType || 'temporary')}
+                            </span>
+                            <div class="text-xs font-semibold text-slate-500 mt-1">Ends: ${escapeHtml(m.endDateFormatted)} (${m.remaining}d left)</div>
+                        </div>
                     </div>
-                `).join('');
-            }
-            document.getElementById('auditModal').classList.remove('hidden');
+                `;
+            }).join('');
         }
 
-        // ===== USER MANAGEMENT (ADMIN ONLY) =====
-        function openUsersModal() {
-            if (!requireAdmin()) return;
-            renderUsersList();
-            document.getElementById('usersModal').classList.remove('hidden');
-        }
-
-        function renderUsersList() {
-            const container = document.getElementById('usersListContainer');
-            if (!container) return;
-            const users = ensureUsersList();
-            container.innerHTML = users.map((u, idx) => `
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
-                    <div class="font-extrabold truncate px-1">${escapeHtml(u.username)}</div>
-                    <input type="text" value="${escapeHtml(u.passcode || '')}" onchange="updateUserPasscode(${idx}, this.value)" placeholder="Passcode"
-                        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                    <select onchange="updateUserRole(${idx}, this.value)"
-                        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Viewer</option>
-                        <option value="user" ${u.role === 'user' ? 'selected' : ''}>User</option>
-                        <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
-                    </select>
-                    <div class="flex justify-end">
-                        ${u.username === currentUser
-                            ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]">Current User</span>`
-                            : `<button type="button" onclick="deleteUser(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-bold transition">Remove</button>`}
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function handleAddUser(e) {
-            e.preventDefault();
-            if (!requireAdmin()) return;
-            const username = document.getElementById('newUserName').value.trim();
-            const passcode = document.getElementById('newUserPass').value.trim();
-            const role = document.getElementById('newUserRole').value;
-            if (!username || !passcode) return;
-            const users = ensureUsersList();
-            if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
-                showToast('A user with that name already exists');
-                return;
-            }
-            users.push({ username, passcode, role });
-            document.getElementById('newUserName').value = '';
-            document.getElementById('newUserPass').value = '';
-            logAudit(`Added user "${username}"`, `Role: ${role}`);
-            persistState();
-            renderUsersList();
-            showToast(`Added ${username} (${role})`);
-        }
-
-        function updateUserRole(idx, nextRole) {
-            if (!requireAdmin()) return;
-            const users = ensureUsersList();
-            const u = users[idx];
-            if (!u) return;
-            u.role = nextRole;
-            logAudit(`Updated role for "${u.username}"`, `→ ${nextRole}`);
-            persistState();
-            renderUsersList();
-            showToast(`Updated ${u.username} to ${nextRole}`);
-        }
-
-        function updateUserPasscode(idx, nextPass) {
-            if (!requireAdmin()) return;
-            const users = ensureUsersList();
-            const u = users[idx];
-            if (!u) return;
-            const trimmed = String(nextPass || '').trim();
-            if (!trimmed) { showToast('Passcode cannot be empty'); renderUsersList(); return; }
-            u.passcode = trimmed;
-            logAudit(`Updated passcode for "${u.username}"`);
-            persistState();
-            showToast(`Passcode updated for ${u.username}`);
-        }
-
-        function deleteUser(idx) {
-            if (!requireAdmin()) return;
-            const users = ensureUsersList();
-            const u = users[idx];
-            if (!u || u.username === currentUser) return;
-            users.splice(idx, 1);
-            logAudit(`Removed user "${u.username}"`);
-            persistState();
-            renderUsersList();
-            showToast(`Removed ${u.username}`);
-        }
-
-        // ===== AUTOMATION & RESET ZERO (ADMIN ONLY) =====
-        function openResetZeroModal() {
-            if (!requireAdmin()) return;
-            document.getElementById('resetZeroModal').classList.remove('hidden');
-        }
-
-        function confirmResetZero() {
-            if (!requireAdmin()) return;
-            let count = 0;
-            for (const sec of state.sections) {
-                if (!sec || !Array.isArray(sec.subs)) continue;
-                for (const sub of sec.subs) {
-                    if (!sub) continue;
-                    sub.value = 0;
-                    sub.lastUpdatedBy = currentUser;
-                    sub.lastUpdatedAt = new Date().toISOString();
-                    count++;
+        function startLiveClock() {
+            const tick = () => {
+                const el = document.getElementById('liveClock');
+                if (el) {
+                    const now = new Date();
+                    el.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
                 }
-            }
-            closeModal('resetZeroModal');
-            logAudit('Reset all Main Board counts to 0', `${count} subsection(s) cleared`);
-            persistState();
-            render();
-            showToast('All Main Board counts reset to 0');
-        }
-
-        function buildAutomationScript(recipientEmail) {
-            const email = (recipientEmail || 'YOUR_EMAIL@example.com').trim();
-            const defaultLogoUrl = (() => {
-                try {
-                    return new URL('33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png', window.location.href).href;
-                } catch (_) {
-                    return 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png';
-                }
-            })();
-            return `// PulseBoard Automated PDF & Year-End Reset (Google Apps Script)
-// Trigger: Time-driven -> Day timer -> 9am to 10am
-const PROJECT_ID = 'pulseboard-e688e';
-const DOC_PATH = 'pulseboard/main_state';
-const RECIPIENTS = '${email.replace(/'/g, "\\'")}';
-
-function runPulseBoardAutomation() {
-  const now = new Date();
-  const month = now.getMonth(); // 0 = Jan, 11 = Dec
-  const day = now.getDate();
-  const dow = now.getDay();     // 3 = Wednesday
-
-  const isSecondOrThirdWed = dow === 3 && ((day >= 8 && day <= 14) || (day >= 15 && day <= 21));
-  const isDec31 = month === 11 && day === 31;
-  const isJan1 = month === 0 && day === 1;
-
-  if (isSecondOrThirdWed || isDec31) {
-    const label = isDec31 ? 'Year-End Final Report' : 'Scheduled Wednesday Report';
-    emailMainBoardPdf(label);
-  }
-  if (isJan1) {
-    resetMainBoardToZero();
-  }
-}
-
-// Legacy trigger compatibility wrapper
-function sendPdfReport() {
-  emailMainBoardPdf('Scheduled Wednesday Report');
-}
-
-function getDocUrl() {
-  return 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/' + DOC_PATH;
-}
-
-function readFsValue(val) {
-  if (!val) return '';
-  if (val.stringValue !== undefined) return val.stringValue;
-  if (val.integerValue !== undefined) return Number(val.integerValue);
-  if (val.doubleValue !== undefined) return Number(val.doubleValue);
-  return '';
-}
-
-function emailMainBoardPdf(subjectLabel) {
-  const res = UrlFetchApp.fetch(getDocUrl(), { muteHttpExceptions: true });
-  const doc = JSON.parse(res.getContentText());
-  const fields = doc.fields || {};
-  const sectionsField = (fields.sections && fields.sections.arrayValue && fields.sections.arrayValue.values) || [];
-  const hearingsField = (fields.hearings && fields.hearings.arrayValue && fields.hearings.arrayValue.values) || [];
-
-  // Recompute live Pending Hearings counts exactly like the Main Board PDF
-  const pendingCounts = {
-    patrol: { chiefs: 0, safety: 0 },
-    dispatcher: { chiefs: 0, safety: 0 },
-    other: { chiefs: 0, safety: 0 }
-  };
-  const countCase = (name, typeKey) => {
-    const s = String(name || '').toUpperCase();
-    const role = (s.includes('(CCS)') || /\bCCS\b/.test(s)) ? 'dispatcher'
-      : ((s.includes('(PO)') || /\bPO\b/.test(s)) ? 'patrol' : 'other');
-    pendingCounts[role][typeKey] = (pendingCounts[role][typeKey] || 0) + 1;
-  };
-  const extractName = (val) => {
-    if (!val) return '';
-    if (val.stringValue !== undefined) return val.stringValue;
-    const f = (val.mapValue && val.mapValue.fields) || {};
-    return String(readFsValue(f.name) || readFsValue(f.label) || readFsValue(f.title) || readFsValue(f.person) || readFsValue(f.officer) || '');
-  };
-  hearingsField.forEach(h => {
-    const hf = (h.mapValue && h.mapValue.fields) || {};
-    const chiefArr = (hf.chief && hf.chief.arrayValue && hf.chief.arrayValue.values) || [];
-    const safetyArr = (hf.safety && hf.safety.arrayValue && hf.safety.arrayValue.values) || [];
-    const casesArr = (hf.cases && hf.cases.arrayValue && hf.cases.arrayValue.values) || [];
-    if (chiefArr.length || safetyArr.length) {
-      chiefArr.forEach(c => countCase(extractName(c), 'chiefs'));
-      safetyArr.forEach(c => countCase(extractName(c), 'safety'));
-    } else {
-      const hType = String(readFsValue(hf.type) || '').toLowerCase().includes('safety') ? 'safety' : 'chiefs';
-      casesArr.forEach(c => countCase(extractName(c), hType));
-    }
-  });
-
-  const colorMap = {
-    indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
-    teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
-    amber: '#f59e0b', orange: '#f97316', red: '#ef4444', rose: '#f43f5e',
-    pink: '#ec4899', purple: '#a855f7', violet: '#8b5cf6', slate: '#64748b'
-  };
-  const now = new Date();
-  const dateStr = (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
-    now.getDate().toString().padStart(2, '0') + '-' + now.getFullYear() + ' at ' +
-    now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const logoUrl = '${defaultLogoUrl.replace(/'/g, "\\'")}';
-  let logoImgHtml = '';
-  try {
-    const logoResp = UrlFetchApp.fetch(logoUrl, { muteHttpExceptions: true });
-    if (logoResp.getResponseCode() === 200) {
-      const b64 = Utilities.base64Encode(logoResp.getContent());
-      logoImgHtml = '<img src="data:image/png;base64,' + b64 + '" style="width:40px;height:40px;object-fit:contain;margin-right:12px;vertical-align:middle;" />';
-    }
-  } catch (e) {}
-
-  // Find latest lastUpdatedAt across sections & subsections
-  let latestMs = 0;
-  sectionsField.forEach(s => {
-    const sf = (s.mapValue && s.mapValue.fields) || {};
-    const subsArr = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) ||
-      (sf.subsections && sf.subsections.arrayValue && sf.subsections.arrayValue.values) ||
-      (sf.items && sf.items.arrayValue && sf.items.arrayValue.values) || [];
-    subsArr.forEach(sub => {
-      const subf = (sub.mapValue && sub.mapValue.fields) || {};
-      const ts = readFsValue(subf.lastUpdatedAt);
-      const ms = ts ? new Date(ts).getTime() : 0;
-      if (ms > latestMs) latestMs = ms;
-    });
-  });
-  const luDate = latestMs ? new Date(latestMs) : null;
-  const lastUpdatedStr = luDate
-    ? (luDate.getMonth() + 1).toString().padStart(2, '0') + '-' + luDate.getDate().toString().padStart(2, '0') + '-' + luDate.getFullYear() + ' at ' + luDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : 'N/A';
-
-  let cardsHtml = '';
-  sectionsField.forEach(s => {
-    const sf = (s.mapValue && s.mapValue.fields) || {};
-    const title = String(readFsValue(sf.title) || readFsValue(sf.name) || 'Untitled');
-    const titleLower = title.trim().toLowerCase();
-    const rawColor = String(readFsValue(sf.color) || 'indigo').trim().toLowerCase();
-    const accent = rawColor.startsWith('#') ? rawColor : (colorMap[rawColor] || '#6366f1');
-    const subsArr = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) ||
-      (sf.subsections && sf.subsections.arrayValue && sf.subsections.arrayValue.values) ||
-      (sf.items && sf.items.arrayValue && sf.items.arrayValue.values) || [];
-
-    let rowsHtml = '';
-    subsArr.forEach(sub => {
-      const subf = (sub.mapValue && sub.mapValue.fields) || {};
-      const lbl = String(readFsValue(subf.label) || readFsValue(subf.name) || '');
-      const lblLower = lbl.toLowerCase().replace(/['’]/g, '');
-      let val = readFsValue(subf.value);
-      if (val === '') val = 0;
-
-      // Override with live pending hearing counts if this is a Pending row
-      if (lblLower.includes('pending')) {
-        const typeKey = lblLower.includes('safety') ? 'safety' : (lblLower.includes('chief') ? 'chiefs' : '');
-        if (typeKey) {
-          if (titleLower === 'patrol officers') val = pendingCounts.patrol[typeKey];
-          else if (titleLower === 'radio') val = pendingCounts.dispatcher[typeKey];
-          else if (titleLower === 'other') val = pendingCounts.other[typeKey];
-        }
-      }
-
-      rowsHtml += '<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:11.5px;color:#1e293b;">' + lbl + '</td>' +
-        '<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:bold;color:#0f172a;text-align:right;width:56px;">' + val + '</td></tr>';
-    });
-
-    cardsHtml += '<div style="display:inline-block;vertical-align:top;width:47.5%;margin:0 1% 14px 1%;border:1px solid #cbd5e1;border-top:5px solid ' + accent + ';border-radius:7px;overflow:hidden;background:#ffffff;page-break-inside:avoid;">' +
-      '<div style="background:#f8fafc;padding:8px 12px;font-weight:bold;font-size:12.5px;color:' + accent + ';border-bottom:1px solid #e2e8f0;">' + title + '</div>' +
-      '<table style="width:100%;border-collapse:collapse;">' + rowsHtml + '</table></div>';
-  });
-
-  const html = '<html><head><style>@page { size: letter landscape; margin: 0.3in; }</style></head>' +
-    '<body style="font-family:Arial,sans-serif;margin:0;padding:0;color:#0f172a;">' +
-    '<div style="background:#0f172a;color:#ffffff;padding:14px 20px;margin-bottom:16px;border-radius:6px;">' +
-    logoImgHtml +
-    '<div style="display:inline-block;vertical-align:middle;">' +
-    '<div style="font-size:19px;font-weight:bold;">PulseBoard Report</div>' +
-    '<div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Generated ' + dateStr + ' &nbsp;|&nbsp; Last Updated: ' + lastUpdatedStr + '</div></div></div>' +
-    '<div>' + cardsHtml + '</div></body></html>';
-
-  const pdf = HtmlService.createHtmlOutput(html).getAs('application/pdf').setName('PulseBoard Report.pdf');
-  MailApp.sendEmail({
-    to: RECIPIENTS,
-    subject: 'PulseBoard Report — ' + subjectLabel,
-    htmlBody: '<p>Attached is the automated <strong>PulseBoard Report</strong> PDF.</p>',
-    attachments: [pdf]
-  });
-}
-
-function resetMainBoardToZero() {
-  const res = UrlFetchApp.fetch(getDocUrl(), { muteHttpExceptions: true });
-  const doc = JSON.parse(res.getContentText());
-  const sections = (doc.fields && doc.fields.sections && doc.fields.sections.arrayValue && doc.fields.sections.arrayValue.values) || [];
-  sections.forEach(s => {
-    const sf = (s.mapValue && s.mapValue.fields) || {};
-    const subs = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) || [];
-    subs.forEach(sub => {
-      if (sub.mapValue && sub.mapValue.fields) {
-        sub.mapValue.fields.value = { integerValue: '0' };
-      }
-    });
-  });
-  UrlFetchApp.fetch(getDocUrl() + '?updateMask.fieldPaths=sections', {
-    method: 'patch',
-    contentType: 'application/json',
-    payload: JSON.stringify({ fields: { sections: doc.fields.sections } }),
-    muteHttpExceptions: true
-  });
-}`;
-        }
-
-        function updateAutomationScript() {
-            const email = document.getElementById('autoEmailInput').value;
-            document.getElementById('automationScriptBox').value = buildAutomationScript(email);
-        }
-
-        function openAutomationModal() {
-            if (!requireAdmin()) return;
-            updateAutomationScript();
-            document.getElementById('automationModal').classList.remove('hidden');
-        }
-
-        function copyAutomationScript() {
-            const box = document.getElementById('automationScriptBox');
-            box.select();
-            try { document.execCommand('copy'); } catch (_) {}
-            showToast('Automation script copied!');
-        }
-
-        // ===== PDF EXPORTS =====
-        function getPdfTimestamp() {
-            const now = new Date();
-            const date = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`;
-            const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            const fileStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-            return { now, date, time, fileStamp };
-        }
-
-        function getLastUpdatedLabel(scope) {
-            let latestMs = 0;
-            const check = (item) => {
-                if (!item || !item.lastUpdatedAt) return;
-                const ms = new Date(item.lastUpdatedAt).getTime();
-                if (!isNaN(ms) && ms > latestMs) latestMs = ms;
             };
-            if (scope === 'main' || scope === 'all') {
-                (Array.isArray(state.sections) ? state.sections : []).forEach(sec => {
-                    check(sec);
-                    (Array.isArray(sec?.subs) ? sec.subs : []).forEach(check);
-                });
-            } else if (scope === 'hearings') {
-                (Array.isArray(state.hearings) ? state.hearings : []).forEach(list => {
-                    check(list);
-                    (Array.isArray(list?.cases) ? list.cases : []).forEach(check);
-                });
-            } else if (scope === 'details') {
-                (Array.isArray(state.details) ? state.details : []).forEach(check);
-            }
-            if (!latestMs && Array.isArray(state.auditLog) && state.auditLog[0]?.at) {
-                const ms = new Date(state.auditLog[0].at).getTime();
-                if (!isNaN(ms)) latestMs = ms;
-            }
-            if (!latestMs) return 'N/A';
-            const d = new Date(latestMs);
-            const datePart = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`;
-            const timePart = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            return `${datePart} at ${timePart}`;
-        }
-
-        function hexToRgb(hex) {
-            const map = {
-                indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
-                teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
-                amber: '#f59e0b', orange: '#f97316', red: '#ef4444', rose: '#f43f5e',
-                pink: '#ec4899', purple: '#a855f7', violet: '#8b5cf6', slate: '#64748b'
-            };
-            const raw = String(hex || '').trim().toLowerCase();
-            const clean = (raw.startsWith('#') ? raw : (map[raw] || '#6366f1')).replace('#', '');
-            const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
-            const num = parseInt(full, 16);
-            if (isNaN(num)) return [99, 102, 241];
-            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-        }
-
-        function drawPdfBanner(doc, title, subtitle, pageW) {
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, pageW, 56, 'F');
-            const logoImg = document.querySelector('header img');
-            let textX = 32;
-            if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-                try {
-                    doc.addImage(logoImg, 'PNG', 28, 8, 40, 40);
-                    textX = 78;
-                } catch (_) {}
-            }
-            doc.setTextColor(255, 255, 255);
-            doc.setFont(undefined, 'bold');
-            doc.setFontSize(19);
-            doc.text(title, textX, 31);
-            doc.setFont(undefined, 'normal');
-            doc.setFontSize(9.5);
-            doc.setTextColor(203, 213, 225);
-            doc.text(subtitle, textX, 45);
-        }
-
-        function exportPDF() {
-            if (!requireSignedIn()) return;
-            syncPendingHearingsToMainBoard();
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const { date, time, fileStamp } = getPdfTimestamp();
-            const lastUpdated = getLastUpdatedLabel('main');
-
-            drawPdfBanner(doc, 'PulseBoard Report', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-
-            const marginX = 28;
-            const gutter = 18;
-            const colW = (pageW - marginX * 2 - gutter) / 2;
-            let colY = [76, 76];
-
-            const sections = Array.isArray(state.sections) ? state.sections : [];
-            sections.forEach((sec, idx) => {
-                if (!sec) return;
-                const subs = Array.isArray(sec.subs) ? sec.subs : [];
-                const cardH = 30 + Math.max(1, subs.length) * 19 + 8;
-                let col = colY[0] <= colY[1] ? 0 : 1;
-                if (colY[col] + cardH > pageH - 28) {
-                    const other = col === 0 ? 1 : 0;
-                    if (colY[other] + cardH <= pageH - 28) {
-                        col = other;
-                    } else {
-                        doc.addPage();
-                        drawPdfBanner(doc, 'PulseBoard Report (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-                        colY = [76, 76];
-                        col = 0;
-                    }
-                }
-
-                const x = marginX + col * (colW + gutter);
-                const y = colY[col];
-                const [r, g, b] = hexToRgb(sec.color);
-
-                // Card background & border
-                doc.setFillColor(255, 255, 255);
-                doc.setDrawColor(203, 213, 225);
-                doc.roundedRect(x, y, colW, cardH, 6, 6, 'FD');
-
-                // Accent top bar
-                doc.setFillColor(r, g, b);
-                doc.rect(x, y, colW, 5, 'F');
-
-                // Header strip
-                doc.setFillColor(248, 250, 252);
-                doc.rect(x + 1, y + 5, colW - 2, 23, 'F');
-                doc.setFont(undefined, 'bold');
-                doc.setFontSize(11.5);
-                doc.setTextColor(r, g, b);
-                doc.text(String(sec.title || sec.name || 'Untitled'), x + 12, y + 20);
-
-                // Subsections
-                let rowY = y + 43;
-                doc.setFontSize(10);
-                subs.forEach((sub, sIdx) => {
-                    if (!sub) return;
-                    const label = String(sub.label || sub.name || '');
-                    const val = String(sub.value ?? 0);
-                    doc.setFont(undefined, 'normal');
-                    doc.setTextColor(30, 41, 59);
-                    doc.text(label, x + 12, rowY);
-                    doc.setFont(undefined, 'bold');
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(val, x + colW - 14, rowY, { align: 'right' });
-                    if (sIdx < subs.length - 1) {
-                        doc.setDrawColor(226, 232, 240);
-                        doc.line(x + 10, rowY + 5, x + colW - 10, rowY + 5);
-                    }
-                    rowY += 19;
-                });
-
-                colY[col] += cardH + 14;
-            });
-
-            doc.save(`Pulseboard_${fileStamp}.pdf`);
-        }
-
-        function exportHearingsPDF() {
-            if (!requireSignedIn()) return;
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const { date, time, fileStamp } = getPdfTimestamp();
-            const lastUpdated = getLastUpdatedLabel('hearings');
-
-            drawPdfBanner(doc, 'Hearings Status', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-
-            let y = 78;
-            const sorted = [...(Array.isArray(state.hearings) ? state.hearings : [])]
-                .sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
-
-            if (!sorted.length) {
-                doc.setTextColor(100, 116, 139);
-                doc.setFontSize(12);
-                doc.text('No upcoming hearings scheduled.', 32, y);
-            } else {
-                for (const list of sorted) {
-                    const cases = Array.isArray(list?.cases) ? list.cases : [];
-                    const title = list.type === 'safety' ? "Safety Director's Hearing" : "Chief's Hearing";
-                    const hDate = formatDateMMDDYYYY(list.date) || 'DATE TBD';
-                    const prep = list.prepDate ? formatDateMMDDYYYY(list.prepDate) : 'DATE TBD';
-
-                    if (y > pageH - 90) {
-                        doc.addPage();
-                        drawPdfBanner(doc, 'Hearings Status (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-                        y = 78;
-                    }
-
-                    // Section header strip
-                    doc.setFillColor(245, 243, 255);
-                    doc.setDrawColor(196, 181, 253);
-                    doc.roundedRect(28, y - 14, pageW - 56, 26, 4, 4, 'FD');
-                    doc.setFont(undefined, 'bold');
-                    doc.setFontSize(12);
-                    doc.setTextColor(76, 29, 149);
-                    doc.text(`${title}  —  ${hDate}   |   Case Prep: ${prep}`, 38, y + 3);
-                    doc.setFontSize(10);
-                    doc.text(`${cases.length} case(s)`, pageW - 42, y + 3, { align: 'right' });
-                    y += 22;
-
-                    for (const c of cases) {
-                        if (y > pageH - 60) {
-                            doc.addPage();
-                            drawPdfBanner(doc, 'Hearings Status (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-                            y = 78;
-                        }
-                        const name = getHearingCaseName(c) || 'Unnamed';
-                        const dl = Boolean(c?.downloads);
-                        const notif = Boolean(c?.notifications);
-                        const cl = Boolean(c?.chargeLetter);
-                        const done = (dl ? 1 : 0) + (notif ? 1 : 0) + (cl ? 1 : 0);
-                        const notes = String(c?.notes || '').trim();
-
-                        // Status-colored row matching the Hearings Board
-                        if (done === 3) {
-                            doc.setFillColor(236, 253, 245);
-                            doc.setDrawColor(110, 231, 183);
-                        } else if (done > 0) {
-                            doc.setFillColor(255, 251, 235);
-                            doc.setDrawColor(252, 211, 77);
-                        } else {
-                            doc.setFillColor(255, 241, 242);
-                            doc.setDrawColor(253, 164, 175);
-                        }
-                        const rowH = notes ? 38 : 26;
-                        doc.roundedRect(36, y, pageW - 72, rowH, 4, 4, 'FD');
-
-                        doc.setFont(undefined, 'bold');
-                        doc.setFontSize(10.5);
-                        doc.setTextColor(15, 23, 42);
-                        doc.text(name, 46, y + 16);
-
-                        doc.setFont(undefined, 'normal');
-                        doc.setFontSize(9.5);
-                        doc.setTextColor(51, 65, 85);
-                        const statusTxt = `[${dl ? 'X' : ' '}] Downloads   [${notif ? 'X' : ' '}] Notifications   [${cl ? 'X' : ' '}] Charge Letter   (${done}/3)`;
-                        doc.text(statusTxt, pageW - 46, y + 16, { align: 'right' });
-
-                        if (notes) {
-                            doc.setFontSize(9);
-                            doc.setTextColor(71, 85, 105);
-                            doc.text(`Notes: ${notes}`, 46, y + 30);
-                        }
-                        y += rowH + 6;
-                    }
-                    y += 12;
-                }
-            }
-            doc.save(`Hearings_Status_${fileStamp}.pdf`);
-        }
-
-        function exportDetailsPDF() {
-            if (!requireSignedIn()) return;
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const { date, time, fileStamp } = getPdfTimestamp();
-            const lastUpdated = getLastUpdatedLabel('details');
-
-            drawPdfBanner(doc, 'Detail Tracker Report', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-
-            let y = 78;
-            doc.setTextColor(15, 23, 42);
-            const sorted = [...(Array.isArray(state.details) ? state.details : [])]
-                .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
-            if (!sorted.length) {
-                doc.setFontSize(11);
-                doc.text('No detail assignments currently tracked.', 32, y);
-            } else {
-                for (const item of sorted) {
-                    const { elapsed, remaining, endDateFormatted } = getDetailMetrics(item.startDate);
-                    const remText = remaining >= 0 ? `${remaining} days left` : `${Math.abs(remaining)} days over`;
-                    const typeLabel = item.assignmentType === 'permanent' ? 'Permanent Assignment' : 'Temporary Detail';
-                    const cardH = item.notes ? 64 : 48;
-
-                    if (y + cardH > pageH - 32) {
-                        doc.addPage();
-                        drawPdfBanner(doc, 'Detail Tracker Report (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
-                        y = 78;
-                    }
-
-                    doc.setFillColor(248, 250, 252);
-                    doc.setDrawColor(203, 213, 225);
-                    doc.roundedRect(28, y, pageW - 56, cardH, 5, 5, 'FD');
-                    doc.setFillColor(13, 148, 136);
-                    doc.rect(28, y, 5, cardH, 'F');
-
-                    doc.setFontSize(11);
-                    doc.setFont(undefined, 'bold');
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(`${item.name || 'Unnamed'}  —  ${typeLabel} (Day ${Math.max(0, elapsed)})`, 42, y + 17);
-                    doc.setTextColor(remaining >= 0 ? 13 : 225, remaining >= 0 ? 148 : 29, remaining >= 0 ? 136 : 72);
-                    doc.text(`120th Day: ${endDateFormatted} (${remText})`, pageW - 40, y + 17, { align: 'right' });
-
-                    doc.setFont(undefined, 'normal');
-                    doc.setFontSize(9.5);
-                    doc.setTextColor(51, 65, 85);
-                    doc.text(`Start: ${formatDateMMDDYYYY(item.startDate) || '—'}   |   DN #: ${item.dnNumber || '—'}   |   From: ${item.currentAssignment || '—'}   |   Detail: ${item.detailAssignment || '—'}`, 42, y + 34);
-                    if (item.notes) {
-                        doc.text(`Notes: ${item.notes}`, 42, y + 50);
-                    }
-                    y += cardH + 10;
-                }
-            }
-            doc.save(`Detail_Report_${fileStamp}.pdf`);
-        }
-
-        function copyDakboardLink(view) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('view', view);
-            url.searchParams.set('mode', 'dakboard');
-            const ta = document.createElement('textarea');
-            ta.value = url.toString();
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch (_) {}
-            document.body.removeChild(ta);
-            showToast('DAKboard link copied!');
-        }
-
-        // ===== INIT =====
-        function updateClock() {
-            const el = document.getElementById('liveClock');
-            if (el) el.textContent = new Date().toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        }
-
-        function startDakboardAutoScroll() {
-            let direction = 1;
-            let pausedUntil = Date.now() + 2000;
-            const speedPxPerFrame = 0.6;
-            const edgePauseMs = 3000;
-            const userPauseMs = 7000;
-
-            const pauseForUser = () => {
-                pausedUntil = Date.now() + userPauseMs;
-            };
-            window.addEventListener('wheel', pauseForUser, { passive: true });
-            window.addEventListener('touchstart', pauseForUser, { passive: true });
-            window.addEventListener('mousedown', pauseForUser, { passive: true });
-
-            function step() {
-                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                if (maxScroll > 10 && Date.now() >= pausedUntil) {
-                    const nextY = window.scrollY + direction * speedPxPerFrame;
-                    if (nextY >= maxScroll) {
-                        window.scrollTo(0, maxScroll);
-                        direction = -1;
-                        pausedUntil = Date.now() + edgePauseMs;
-                    } else if (nextY <= 0) {
-                        window.scrollTo(0, 0);
-                        direction = 1;
-                        pausedUntil = Date.now() + edgePauseMs;
-                    } else {
-                        window.scrollTo(0, nextY);
-                    }
-                }
-                requestAnimationFrame(step);
-            }
-            requestAnimationFrame(step);
+            tick();
+            setInterval(tick, 1000);
         }
 
         window.onload = function () {
             if (isDakboardMode) {
                 document.body.classList.add('dakboard-mode');
-                startDakboardAutoScroll();
             }
-            updateClock();
-            setInterval(updateClock, 1000);
-            pruneExpiredPermanentDetails();
+            startLiveClock();
+            setSyncStatus('online');
             updateRoleUI();
             applyCurrentView();
-
-            ['click', 'keydown', 'mousemove', 'touchstart'].forEach(evt => {
-                document.addEventListener(evt, resetInactivityTimer, { passive: true });
-            });
-
-            // Auto-tally hearings at 12:00 PM & clear completed permanent details
-            setInterval(() => {
-                if (isDakboardMode) return;
-                const h = pruneExpiredHearings();
-                const d = pruneExpiredPermanentDetails();
-                if (h || d) render();
-            }, 60 * 1000);
         };
     </script>
 
+    <!-- Firebase Realtime Sync -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDocs, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        const setDbStatus = (msg, isError = false) => {
-            const banner = document.getElementById('firestoreStatusBanner');
-            const text = document.getElementById('firestoreStatusText');
-            if (!banner || !text) return;
-            text.textContent = msg;
-            banner.classList.remove('hidden');
-            if (isError) {
-                banner.className = 'rounded-2xl border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-3';
-            }
-        };
-
-        const appId = 'default-app-id';
-        const firebaseConfig = {
+        const defaultFirebaseConfig = {
             apiKey: "AIzaSyDyynFMCshi7NfsfYP3ChXZEOMVyTToLaw",
             authDomain: "pulseboard-e688e.firebaseapp.com",
             projectId: "pulseboard-e688e",
@@ -2508,161 +1308,97 @@ function resetMainBoardToZero() {
             measurementId: "G-XZ1DBXL44C"
         };
 
-        if (firebaseConfig && firebaseConfig.apiKey) {
-            const app = initializeApp(firebaseConfig);
-            const db = getFirestore(app);
-            const auth = getAuth(app);
+        const appId = 'pulseboard-e688e';
+        const firebaseConfig = defaultFirebaseConfig;
 
+        (async () => {
             try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                setSyncStatus('syncing');
+
+                // Authenticate anonymously against pulseboard-e688e (do not use preview's __initial_auth_token)
                 await signInAnonymously(auth);
 
-                const user = auth.currentUser;
-                if (user) {
-                    const pulseboardCol = collection(db, 'artifacts', appId, 'public', 'data', 'pulseboard');
-                    let stateDocRef = doc(db, 'pulseboard', 'main_state');
+                if (!auth.currentUser) {
+                    setSyncStatus('offline');
+                    return;
+                }
 
-                    window._saveStateFn = async (nextState) => {
-                        if (!auth.currentUser) return;
+                // Point directly to the live GitHub document path
+                const stateDocRef = doc(db, 'pulseboard', 'main_state');
+
+                // Expose save function for main script
+                window._saveStateFn = async (nextState) => {
+                    if (!auth.currentUser) return;
+                    try {
                         setSyncStatus('syncing');
-                        try {
-                            const payload = JSON.parse(JSON.stringify(nextState));
-                            // Keep hearings compatible with the live GitHub portal's chief/safety format
-                            if (Array.isArray(payload.hearings)) {
-                                const merged = {};
-                                for (const h of payload.hearings) {
-                                    if (!h || typeof h !== 'object') continue;
-                                    const dateKey = h.date || 'tbd';
-                                    if (!merged[dateKey]) {
-                                        merged[dateKey] = {
-                                            id: h.rawId || `hr_${dateKey}`,
-                                            date: h.date || '',
-                                            type: h.type || 'chiefs',
-                                            prepDate: h.prepDate || '',
-                                            chiefPrepDate: h.type === 'chiefs' ? (h.prepDate || '') : '',
-                                            safetyPrepDate: h.type === 'safety' ? (h.prepDate || '') : '',
-                                            chief: [],
-                                            safety: [],
-                                            cases: []
-                                        };
-                                    }
-                                    const listCases = Array.isArray(h.cases) ? h.cases : [];
-                                    if (h.type === 'safety') {
-                                        merged[dateKey].safety.push(...listCases);
-                                        if (h.prepDate) merged[dateKey].safetyPrepDate = h.prepDate;
-                                    } else {
-                                        merged[dateKey].chief.push(...listCases);
-                                        if (h.prepDate) merged[dateKey].chiefPrepDate = h.prepDate;
-                                    }
-                                    merged[dateKey].cases.push(...listCases);
-                                }
-                                payload.hearings = Object.values(merged);
-                            }
-                            await setDoc(stateDocRef, payload, { merge: true });
-                            setSyncStatus('online');
-                            updateLastUpdatedBadge();
-                        } catch (err) {
-                            console.error('Failed to save PulseBoard state:', err);
-                            setSyncStatus('offline');
-                            setDbStatus(`Save failed: ${err.message}`, true);
+                        const payload = JSON.parse(JSON.stringify(nextState));
+                        payload.updatedAt = new Date().toISOString();
+                        await setDoc(stateDocRef, payload, { merge: true });
+                        setSyncStatus('online');
+                    } catch (err) {
+                        console.error('Firestore save error:', err);
+                        setSyncStatus('offline');
+                        const banner = document.getElementById('firestoreStatusBanner');
+                        const text = document.getElementById('firestoreStatusText');
+                        if (banner && text) {
+                            text.textContent = `Save error: ${err.message || err}`;
+                            banner.classList.remove('hidden');
                         }
-                    };
+                    }
+                };
 
-                    onSnapshot(stateDocRef, (snap) => {
-                        if (snap.exists()) {
-                            const data = snap.data();
-                            console.log('Loaded PulseBoard state from Firestore:', snap.ref.path, data);
-                            const toArray = (val) => Array.isArray(val) ? val : (val && typeof val === 'object' ? Object.values(val) : []);
-                            const normalizeHearing = (hr) => ({
-                                ...hr,
-                                type: hr?.type || (String(hr?.title || '').toLowerCase().includes('safety') ? 'safety' : 'chiefs'),
-                                date: hr?.date || hr?.hearingDate || '',
-                                prepDate: hr?.prepDate || hr?.casePrepDate || '',
-                                cases: toArray(hr?.cases || hr?.items || hr?.entries || hr?.roster || hr?.names || hr?.people || hr?.officers || hr?.list || hr?.subsections)
-                            });
-                            const expandHearings = (raw) => {
-                                const result = [];
-                                for (const item of toArray(raw)) {
-                                    if (!item || typeof item !== 'object') continue;
-                                    const chiefCases = toArray(item.chief);
-                                    const safetyCases = toArray(item.safety);
-                                    const directCases = toArray(item.cases || item.items || item.entries || item.roster);
-                                    if (chiefCases.length || safetyCases.length) {
-                                        if (chiefCases.length) {
-                                            result.push({
-                                                id: (item.id || 'hr_chief') + '_chief',
-                                                type: 'chiefs',
-                                                date: item.chiefDate || item.date || '',
-                                                prepDate: item.chiefPrepDate || item.prepDate || '',
-                                                cases: chiefCases
-                                            });
-                                        }
-                                        if (safetyCases.length) {
-                                            result.push({
-                                                id: (item.id || 'hr_safety') + '_safety',
-                                                type: 'safety',
-                                                date: item.safetyDate || item.date || '',
-                                                prepDate: item.safetyPrepDate || item.prepDate || '',
-                                                cases: safetyCases
-                                            });
-                                        }
-                                    } else if (directCases.length) {
-                                        result.push(normalizeHearing(item));
-                                    } else {
-                                        result.push(normalizeHearing(item));
-                                    }
-                                }
-                                return result;
-                            };
-                            if (data.users) state.users = toArray(data.users);
-                            if (data.sections) {
-                                state.sections = toArray(data.sections).map(sec => ({
-                                    ...sec,
-                                    subs: toArray(sec?.subs || sec?.subsections || sec?.items)
-                                }));
+                // Realtime listener with error callback
+                onSnapshot(
+                    stateDocRef,
+                    async (snapshot) => {
+                        if (snapshot.exists()) {
+                            const remote = snapshot.data();
+                            if (remote && typeof remote === 'object') {
+                                if (Array.isArray(remote.users) && remote.users.length) window.state.users = remote.users;
+                                if (Array.isArray(remote.sections)) window.state.sections = remote.sections;
+                                if (Array.isArray(remote.hearings)) window.state.hearings = remote.hearings;
+                                if (Array.isArray(remote.details)) window.state.details = remote.details;
+                                if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
                             }
-                            if (data.hearings) {
-                                state.hearings = expandHearings(data.hearings);
-                            }
-                            if (data.hearingRoster) {
-                                const rosterArr = expandHearings(data.hearingRoster);
-                                if (!state.hearings.length) {
-                                    state.hearings = rosterArr;
-                                } else {
-                                    for (const r of rosterArr) {
-                                        if (!state.hearings.some(h => h.id === r.id)) state.hearings.push(r);
-                                    }
-                                }
-                            }
-                            if (data.details) state.details = toArray(data.details);
-                            if (data.auditLog) state.auditLog = toArray(data.auditLog);
-                            // Keep existing live hearings visible without auto-pruning on initial load
-                            pruneExpiredPermanentDetails();
-                            setSyncStatus('online');
-                            render();
-                            applyCurrentView();
-                            const banner = document.getElementById('firestoreStatusBanner');
-                            if (banner) banner.classList.add('hidden');
                         } else {
-                            const msg = `No existing document found at ${stateDocRef.path}.`;
-                            console.warn(msg);
-                            setSyncStatus('offline');
-                            setDbStatus(msg, true);
+                            // Show a helpful diagnostic message so we can confirm the exact path in Firebase Console
+                            const banner = document.getElementById('firestoreStatusBanner');
+                            const text = document.getElementById('firestoreStatusText');
+                            if (banner && text) {
+                                text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state. Check Firebase Console → Firestore Database → Data for the exact collection/document path.`;
+                                banner.classList.remove('hidden');
+                            }
+                            window._saveStateFn(window.state);
                         }
-                    }, (err) => {
+                        setSyncStatus('online');
+                        applyCurrentView();
+                    },
+                    (err) => {
                         console.error('Firestore listener error:', err);
                         setSyncStatus('offline');
-                        setDbStatus(`Firestore error: ${err.message}`, true);
-                    });
-                }
+                        const banner = document.getElementById('firestoreStatusBanner');
+                        const text = document.getElementById('firestoreStatusText');
+                        if (banner && text) {
+                            text.textContent = `Sync error: ${err.message || err}`;
+                            banner.classList.remove('hidden');
+                        }
+                    }
+                );
             } catch (err) {
                 console.error('Firebase init error:', err);
                 setSyncStatus('offline');
-                setDbStatus(`Firebase sign-in error: ${err.message}`, true);
+                const banner = document.getElementById('firestoreStatusBanner');
+                const text = document.getElementById('firestoreStatusText');
+                if (banner && text) {
+                    text.textContent = `Connection error: ${err.message || err}`;
+                    banner.classList.remove('hidden');
+                }
             }
-        } else {
-            setSyncStatus('offline');
-            setDbStatus('Firestore config not found. Running in local in-memory mode.', true);
-        }
+        })();
     </script>
 </body>
 </html>
