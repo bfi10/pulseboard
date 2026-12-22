@@ -91,8 +91,9 @@
             background: rgba(255, 255, 255, 0.38) !important;
             border: 1px solid rgba(255, 255, 255, 0.5) !important;
         }
-        body.dakboard-mode #dakboardMiniBar {
-            display: flex !important;
+        body.dakboard-mode #hearingsDakboardLastUpdated,
+        body.dakboard-mode #detailsDakboardLastUpdated {
+            display: inline-flex !important;
         }
         /* Sticky section headers during scroll */
         #sectionsGrid section > div:first-child,
@@ -105,51 +106,6 @@
         body.dakboard-mode #sectionsGrid section > div:first-child,
         body.dakboard-mode #hearingsDynamicList section > div:first-child {
             top: 0 !important;
-        }
-        body.dakboard-mode header .max-w-7xl {
-            max-width: 100% !important;
-            padding: 1.25rem 3rem !important;
-        }
-        body.dakboard-mode header h1 {
-            font-size: 2.5rem !important;
-            line-height: 1.1 !important;
-        }
-        body.dakboard-mode header .w-12.h-12,
-        body.dakboard-mode header .sm\:w-14.sm\:h-14 {
-            width: 4.5rem !important;
-            height: 4.5rem !important;
-        }
-        body.dakboard-mode #liveClock {
-            font-size: 1.35rem !important;
-        }
-        body.dakboard-mode #dakboardLastUpdated {
-            font-size: 1.15rem !important;
-            padding: 0.3rem 0.75rem !important;
-        }
-        body.dakboard-mode #roleBadge {
-            font-size: 0.9rem !important;
-            padding: 0.25rem 0.6rem !important;
-        }
-        body.dakboard-mode #sectionsGrid {
-            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)) !important;
-            gap: 2.25rem !important;
-        }
-        body.dakboard-mode #sectionsGrid section {
-            border-radius: 1.75rem !important;
-        }
-        body.dakboard-mode #sectionsGrid section h2 {
-            font-size: 1.6rem !important;
-            line-height: 1.2 !important;
-        }
-        body.dakboard-mode #sectionsGrid section .px-5.py-3\.5 {
-            padding: 0.75rem 1.25rem !important;
-        }
-        body.dakboard-mode #sectionsGrid section .p-4 {
-            padding: 1.25rem 1.5rem !important;
-        }
-        body.dakboard-mode #sectionsGrid section > div:first-child,
-        body.dakboard-mode #hearingsDynamicList section > div:first-child {
-            top: 6.75rem;
         }
         body.dakboard-mode #sectionsGrid {
             grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)) !important;
@@ -245,13 +201,13 @@
                 </div>
                 <div>
                     <h1 class="text-lg font-extrabold tracking-tight leading-tight">PulseBoard</h1>
-                    <div class="flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         <span id="liveClock">—</span>
                         <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]">
                             <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             <span id="syncStatusText">Online • Syncing</span>
                         </span>
-                        <span id="dakboardLastUpdated" class="hidden px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+                        <span id="dakboardLastUpdated" class="last-updated px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
                             Last Updated: —
                         </span>
                         <span id="roleBadge" class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase text-[10px]">Viewer</span>
@@ -355,8 +311,11 @@
         <!-- 2. HEARINGS BOARD VIEW -->
         <div id="hearingsView" class="hidden space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-3">
                     <h2 class="text-xl font-extrabold tracking-tight">Hearings Board</h2>
+                    <span id="hearingsDakboardLastUpdated" class="last-updated hidden px-3 py-1 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/20 text-white text-xs font-bold">
+                        Last Updated: —
+                    </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="exportHearingsPDF()" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold shadow-sm transition">
@@ -382,16 +341,16 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Hearing Date</label>
-                        <input id="hearingDateInput" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                        <input id="hearingDateInput" type="date" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-violet-500" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Case Prep Date (Optional)</label>
-                        <input id="hearingPrepDateInput" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-violet-500" />
+                        <input id="hearingPrepDateInput" type="date" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-violet-500" />
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Paste Names (one per line)</label>
-                    <textarea id="hearingBulkInput" rows="3" placeholder="1. Doe, John #1234 (PO)&#10;2. Smith, Jane #5678 (CCS)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
+                    <textarea id="hearingBulkInput" rows="3" autocomplete="off" placeholder="1. Doe, John #1234 (PO)&#10;2. Smith, Jane #5678 (CCS)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
                 </div>
                 <div class="flex justify-end">
                     <button type="button" onclick="addHearingList()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold shadow-sm transition">
@@ -407,9 +366,12 @@
         <!-- 3. DETAIL TRACKER VIEW -->
         <div id="detailsView" class="hidden space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-3">
                     <i data-lucide="clipboard-list" class="w-5 h-5 text-teal-500"></i>
                     <h2 class="text-xl font-extrabold tracking-tight">Detail Tracker</h2>
+                    <span id="detailsDakboardLastUpdated" class="last-updated hidden px-3 py-1 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/20 text-white text-xs font-bold">
+                        Last Updated: —
+                    </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="exportDetailsPDF()" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold shadow-sm transition">
@@ -424,15 +386,15 @@
             </div>
 
             <!-- Add Detail Form (Admin Only) -->
-            <form onsubmit="addDetailItem(event)" class="admin-only rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <form onsubmit="addDetailItem(event)" autocomplete="off" class="admin-only rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Name</label>
-                        <input id="detailNameInput" type="text" placeholder="e.g., Doe, John #1234" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                        <input id="detailNameInput" type="text" autocomplete="off" placeholder="e.g., Doe, John #1234" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Start Date</label>
-                        <input id="detailStartDateInput" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                        <input id="detailStartDateInput" type="date" autocomplete="off" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Assignment Type</label>
@@ -443,20 +405,20 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">DN Number</label>
-                        <input id="detailDnInput" type="text" placeholder="e.g., DN-2026-042" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                        <input id="detailDnInput" type="text" autocomplete="off" placeholder="e.g., DN-2026-042" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">From (Current Assignment)</label>
-                        <input id="detailFromInput" type="text" placeholder="e.g., 2nd District" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                        <input id="detailFromInput" type="text" autocomplete="off" placeholder="e.g., 2nd District" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Detail Assignment</label>
-                        <input id="detailToInput" type="text" placeholder="e.g., Homicide Unit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                        <input id="detailToInput" type="text" autocomplete="off" placeholder="e.g., Homicide Unit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Notes (Optional)</label>
-                    <input id="detailNotesInput" type="text" placeholder="Any extra details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    <input id="detailNotesInput" type="text" autocomplete="off" placeholder="Any extra details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
                 </div>
                 <div class="flex justify-end">
                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
@@ -470,6 +432,27 @@
         </div>
     </main>
 
+    <!-- Generic Prompt Modal (Used for Rename Subcategory, Edit Hearing Name, Case Prep Date) -->
+    <div id="promptModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="promptTitle" class="text-lg font-extrabold">Edit</h3>
+                <button type="button" onclick="closeModal('promptModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="submitPromptModal(event)" autocomplete="off" class="space-y-4">
+                <div>
+                    <input id="promptInput" type="text" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('promptModal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Sign In Modal -->
     <div id="unlockModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
@@ -479,14 +462,14 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <form onsubmit="handleSignIn(event)" class="space-y-4">
+            <form onsubmit="handleSignIn(event)" autocomplete="off" class="space-y-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Username</label>
                     <select id="loginUserSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"></select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Passcode</label>
-                    <input id="loginPassInput" type="password" placeholder="" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <input id="loginPassInput" type="password" autocomplete="new-password" placeholder="" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
                 </div>
                 <p id="loginError" class="hidden text-xs font-semibold text-rose-500"></p>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
@@ -505,10 +488,10 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <form onsubmit="handleAddSection(event)" class="space-y-4">
+            <form onsubmit="handleAddSection(event)" autocomplete="off" class="space-y-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Section Title</label>
-                    <input id="newSectionTitle" type="text" placeholder="e.g., Investigations" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <input id="newSectionTitle" type="text" autocomplete="off" placeholder="e.g., Investigations" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
                     Create Section
@@ -526,11 +509,11 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <form onsubmit="handleAddSub(event)" class="space-y-4">
+            <form onsubmit="handleAddSub(event)" autocomplete="off" class="space-y-4">
                 <input id="subModalSectionId" type="hidden" />
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Subsection Name</label>
-                    <input id="newSubLabel" type="text" placeholder="e.g., Active Cases" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <input id="newSubLabel" type="text" autocomplete="off" placeholder="e.g., Active Cases" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
                     Add Subsection
@@ -551,12 +534,12 @@
             <p class="text-xs text-slate-500 dark:text-slate-400">
                 Manually deleted items are <strong>not counted</strong> toward the Main Board. They are recorded strictly in the Audit Log.
             </p>
-            <form onsubmit="confirmDeleteHearing(event)" class="space-y-4">
+            <form onsubmit="confirmDeleteHearing(event)" autocomplete="off" class="space-y-4">
                 <input id="deleteHearingListId" type="hidden" />
                 <input id="deleteHearingCaseId" type="hidden" />
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Deletion Reason</label>
-                    <input id="deleteHearingReason" type="text" placeholder="e.g., Duplicate entry / Case dismissed" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500" required />
+                    <input id="deleteHearingReason" type="text" autocomplete="off" placeholder="e.g., Duplicate entry / Case dismissed" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500" required />
                 </div>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="closeModal('deleteHearingModal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Cancel</button>
@@ -590,9 +573,9 @@
             </div>
 
             <!-- Add New User Form -->
-            <form onsubmit="handleAddUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-                <input id="newUserName" type="text" placeholder="Username" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
-                <input id="newUserPass" type="text" placeholder="Passcode" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+            <form onsubmit="handleAddUser(event)" autocomplete="off" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <input id="newUserName" type="text" autocomplete="off" placeholder="Username" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                <input id="newUserPass" type="text" autocomplete="off" placeholder="Passcode" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
                 <select id="newUserRole" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <option value="viewer">Viewer (Read-Only)</option>
                     <option value="user">User (Edit/Notes)</option>
@@ -627,7 +610,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                     <label class="block font-semibold text-slate-500 mb-1">Recipient Email(s) (comma-separated)</label>
-                    <input id="autoEmailInput" type="text" placeholder="you@example.com" oninput="updateAutomationScript()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    <input id="autoEmailInput" type="text" autocomplete="off" placeholder="you@example.com" oninput="updateAutomationScript()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <div class="flex items-end">
                     <button type="button" onclick="copyAutomationScript()" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
@@ -716,7 +699,8 @@
             ],
             hearings: [],
             details: [],
-            auditLog: []
+            auditLog: [],
+            updatedAt: null
         };
         window.state = state;
 
@@ -725,6 +709,7 @@
         let inactivityTimer = null;
         let promptCallback = null;
         let dragState = null;
+        let autoScrollTimer = null;
 
         const urlParams = new URLSearchParams(window.location.search);
         const modeParam = (urlParams.get('mode') || '').trim().toLowerCase();
@@ -786,16 +771,33 @@
             }
         }
 
+        function getLastUpdatedLabel() {
+            const s = window.state || state || {};
+            const ts = s.updatedAt || s.lastUpdated || null;
+            if (!ts) {
+                return new Date().toLocaleString('en-US', {
+                    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+                });
+            }
+            const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts);
+            if (isNaN(d.getTime())) return String(ts);
+            return d.toLocaleString('en-US', {
+                month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+            });
+        }
+
         function updateLastUpdatedBadge() {
-            const el = document.getElementById('dakboardLastUpdated');
-            if (!el) return;
-            const scope = currentView === 'hearings' ? 'hearings' : (currentView === 'details' ? 'details' : 'main');
-            const label = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel(scope) : 'N/A';
-            el.textContent = `Last Updated: ${label}`;
-            el.classList.remove('hidden');
+            const label = `Last Updated: ${getLastUpdatedLabel()}`;
+            document.querySelectorAll('.last-updated, #dakboardLastUpdated, #hearingsDakboardLastUpdated, #detailsDakboardLastUpdated').forEach(el => {
+                el.textContent = label;
+            });
         }
 
         function persistState() {
+            const nowIso = new Date().toISOString();
+            state.updatedAt = nowIso;
+            if (window.state) window.state.updatedAt = nowIso;
+            updateLastUpdatedBadge();
             if (typeof window._saveStateFn === 'function') {
                 window._saveStateFn(state);
             }
@@ -804,6 +806,38 @@
         function closeModal(id) {
             const el = document.getElementById(id);
             if (el) el.classList.add('hidden');
+        }
+
+        // Disable browser autofill on all forms, inputs, and textareas (including dynamic ones)
+        function disableAllAutocomplete(root = document) {
+            if (!root || !root.querySelectorAll) return;
+            root.querySelectorAll('form').forEach(f => f.setAttribute('autocomplete', 'off'));
+            root.querySelectorAll('input, textarea').forEach(el => {
+                el.setAttribute('autocomplete', el.type === 'password' ? 'new-password' : 'off');
+                el.setAttribute('data-lpignore', 'true');
+                el.setAttribute('data-form-type', 'other');
+            });
+        }
+
+        // Smooth DAKboard Auto-Scroll (readable pace, pauses at top & bottom)
+        function startDakboardAutoScroll() {
+            if (!isDakboardMode || autoScrollTimer) return;
+            let direction = 1;
+            let pauseUntil = Date.now() + 4000;
+            const stepPx = 1;
+            autoScrollTimer = setInterval(() => {
+                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                if (maxScroll <= 10) return;
+                if (Date.now() < pauseUntil) return;
+                window.scrollBy(0, stepPx * direction);
+                if (direction === 1 && window.scrollY >= maxScroll - 2) {
+                    direction = -1;
+                    pauseUntil = Date.now() + 4000;
+                } else if (direction === -1 && window.scrollY <= 2) {
+                    direction = 1;
+                    pauseUntil = Date.now() + 4000;
+                }
+            }, 35);
         }
 
         // ===== MANAGE USERS MODAL (ADMIN ONLY) =====
@@ -824,7 +858,7 @@
                         ${u.username === currentUser ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-[10px] font-bold">You</span>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input type="text" value="${escapeHtml(u.passcode || '')}" onchange="updateUserPasscode(${idx}, this.value)"
+                        <input type="text" autocomplete="off" value="${escapeHtml(u.passcode || '')}" onchange="updateUserPasscode(${idx}, this.value)"
                             placeholder="Passcode"
                             class="w-24 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                         <select onchange="updateUserRole(${idx}, this.value)"
@@ -940,6 +974,7 @@
             const input = document.getElementById('promptInput');
             input.type = inputType || 'text';
             input.value = defaultVal || '';
+            input.setAttribute('autocomplete', 'off');
             promptCallback = cb;
             document.getElementById('promptModal').classList.remove('hidden');
             input.focus();
@@ -1273,10 +1308,14 @@ function runPulseBoardAutomation() {
             return String(type || '').toLowerCase().includes('safety') ? 'safety' : 'chiefs';
         }
 
+        function isCCSEntry(name) {
+            return /\(CCS\)|\bCCS\b/i.test(String(name || ''));
+        }
+
         function classifyHearingRole(name) {
-            const s = String(name || '').toUpperCase();
-            if (s.includes('(CCS)') || /\bCCS\b/.test(s)) return 'dispatcher';
-            if (s.includes('(PO)') || /\bPO\b/.test(s)) return 'patrol';
+            const s = String(name || '');
+            if (isCCSEntry(s)) return 'dispatcher';
+            if (/\(PO\)|\bPO\b/i.test(s)) return 'patrol';
             return 'other';
         }
 
@@ -1343,7 +1382,6 @@ function runPulseBoardAutomation() {
             const totalDetails = tempCount + permCount;
 
             if (!Array.isArray(state.sections)) state.sections = [];
-            // Find "Patrol Officer Staffing" (or fall back to creating it)
             let sec = state.sections.find(s => {
                 const title = String(s?.title || s?.name || '').trim().toLowerCase();
                 return title === 'patrol officer staffing' || title === 'patrol staffing';
@@ -1393,60 +1431,10 @@ function runPulseBoardAutomation() {
             if (currentView === 'hearings') renderHearings();
             if (currentView === 'details') renderDetails();
             updateLastUpdatedBadge();
+            disableAllAutocomplete(document);
             if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
                 lucide.createIcons();
             }
-        }
-
-        function pruneExpiredHearings() {
-            const now = new Date();
-            const todayIso = getTodayIso();
-            const isPastNoon = now.getHours() >= 12;
-
-            if (!Array.isArray(state.hearings)) {
-                state.hearings = state.hearings && typeof state.hearings === 'object'
-                    ? Object.values(state.hearings)
-                    : [];
-            }
-
-            const kept = [];
-            let changed = false;
-
-            for (const list of state.hearings) {
-                if (!list) continue;
-                const cases = Array.isArray(list.cases) ? list.cases : [];
-                const isIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(String(list.date || ''));
-                const expired = isIsoDate && (list.date < todayIso || (list.date === todayIso && isPastNoon));
-                if (expired) {
-                    changed = true;
-                    const hType = normalizeHearingType(list.type);
-                    // Tally into existing Patrol Officers / Radio categories
-                    for (const c of cases) {
-                        const role = classifyHearingRole(getHearingCaseName(c));
-                        const secTitle = role === 'dispatcher' ? 'Radio' : (role === 'patrol' ? 'Patrol Officers' : 'Other');
-                        const sec = findOrCreateSection(secTitle);
-                        let sub = findMatchingSub(sec, hType, false);
-                        if (!sub && role === 'other') {
-                            sub = {
-                                id: 'sub_other_' + hType,
-                                label: hType === 'chiefs' ? "Chief's Hearings" : "Safety Director's Hearings",
-                                value: 0
-                            };
-                            sec.subs.push(sub);
-                        }
-                        if (sub) {
-                            sub.value = (Number(sub.value) || 0) + 1;
-                            sub.lastUpdatedBy = 'Auto-Tally (1200 hrs)';
-                            sub.lastUpdatedAt = new Date().toISOString();
-                        }
-                    }
-                    logAudit(`Auto-tallied & removed hearing list (${list.date})`, `${cases.length} case(s)`);
-                } else {
-                    kept.push(list);
-                }
-            }
-            if (changed) state.hearings = kept;
-            return changed;
         }
 
         // ===== DETAIL TRACKER HELPERS =====
@@ -1461,24 +1449,6 @@ function runPulseBoardAutomation() {
             const end = new Date(y, m - 1, d + 120);
             const endDateFormatted = `${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}-${end.getFullYear()}`;
             return { elapsed, remaining, endDateFormatted };
-        }
-
-        function pruneExpiredPermanentDetails() {
-            const kept = [];
-            const removed = [];
-            for (const item of state.details) {
-                if (item.assignmentType === 'permanent' && getDetailMetrics(item.startDate).elapsed > 120) {
-                    removed.push(item);
-                } else {
-                    kept.push(item);
-                }
-            }
-            if (removed.length) {
-                state.details = kept;
-                logAudit(`Auto-removed ${removed.length} completed permanent detail(s)`, removed.map(r => r.name).join(', '));
-                return true;
-            }
-            return false;
         }
 
         function renderMainBoard() {
@@ -1542,6 +1512,13 @@ function runPulseBoardAutomation() {
                                                             <i data-lucide="pencil" class="w-3 h-3"></i>
                                                         </button>
                                                     ` : ''}
+                                                    ${isEditable && currentRole === 'admin' ? `
+                                                        <button type="button" onclick="openDeleteSubModal('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
+                                                            class="p-0.5 rounded text-slate-400 hover:text-rose-500 transition shrink-0"
+                                                            title="Delete subcategory">
+                                                            <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                                        </button>
+                                                    ` : ''}
                                                     ${isAutoSynced ? `<span class="edit-only px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 text-[9px] font-bold uppercase shrink-0">Auto</span>` : ''}
                                                 </div>
                                                 ${formatRecentUpdate(sub)}
@@ -1552,7 +1529,7 @@ function runPulseBoardAutomation() {
                                                 <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${Math.max(0, val - 1)})"
                                                     class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-sm font-bold flex items-center justify-center transition">−</button>
                                             ` : ''}
-                                            <input type="number" min="0" value="${val}" ${isEditable && !isAutoSynced ? '' : 'readonly disabled'}
+                                            <input type="number" min="0" value="${val}" autocomplete="off" ${isEditable && !isAutoSynced ? '' : 'readonly disabled'}
                                                 onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
                                                 class="w-16 text-right text-xl font-extrabold bg-transparent rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isEditable && !isAutoSynced ? 'cursor-text' : 'opacity-90'}" />
                                             ${isEditable && !isAutoSynced ? `
@@ -1668,6 +1645,13 @@ function runPulseBoardAutomation() {
             showToast(`Deleted "${sub ? (sub.label || sub.name || 'subcategory') : 'subcategory'}"`);
         }
 
+        function handleSectionDragStart(e, sectionId) {
+            if (currentRole === 'locked' || isDakboardMode) return;
+            dragState = { type: 'section', sectionId };
+            e.dataTransfer.effectAllowed = 'move';
+            e.currentTarget.classList.add('dragging');
+        }
+
         function handleSubDragStart(e, sectionId, subId) {
             if (currentRole === 'locked' || isDakboardMode) return;
             e.stopPropagation();
@@ -1693,7 +1677,7 @@ function runPulseBoardAutomation() {
             e.currentTarget.classList.remove('drag-over');
         }
 
-        function handleDragEnd(e) {
+        function handleDragEnd() {
             dragState = null;
             document.querySelectorAll('.dragging, .drag-over').forEach(el => {
                 el.classList.remove('dragging', 'drag-over');
@@ -1754,6 +1738,28 @@ function runPulseBoardAutomation() {
             render();
         }
 
+        function editHearingCaseName(listId, origIdx) {
+            if (!requireSignedIn()) return;
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list || !Array.isArray(list.cases) || !list.cases[origIdx]) return;
+            if (typeof list.cases[origIdx] === 'string') {
+                list.cases[origIdx] = { name: list.cases[origIdx] };
+            }
+            const c = list.cases[origIdx];
+            const oldName = getHearingCaseName(c);
+            openPrompt('Edit Hearing Name', oldName, 'text', (newName) => {
+                const cleaned = String(newName || '').trim();
+                if (!cleaned || cleaned === oldName) return;
+                c.name = cleaned;
+                c.lastUpdatedBy = currentUser;
+                c.lastUpdatedAt = new Date().toISOString();
+                logAudit('Renamed hearing case', `"${oldName}" → "${cleaned}"`);
+                persistState();
+                render();
+                showToast(`Updated name to "${cleaned}"`);
+            });
+        }
+
         function renderHearings() {
             const container = document.getElementById('hearingsDynamicList');
             if (!container) return;
@@ -1794,16 +1800,14 @@ function runPulseBoardAutomation() {
                             ${cases.length ? cases
                                 .map((c, origIdx) => {
                                     const fullName = getHearingCaseName(c).trim();
-                                    // Strip any leading list number like "1. " while keeping full info (NAME, NAME PO #XXXX (xxxx))
                                     const displayName = fullName.replace(/^\d+[\.\)]\s*/, '').trim();
-                                    const isCCS = /\(CCS\)/i.test(displayName);
+                                    const isCCS = isCCSEntry(displayName);
                                     const sortKey = (displayName.includes(',')
                                         ? displayName.split(',')[0].trim()
                                         : (displayName.split(/\s+/)[0] || displayName).trim());
                                     return { c, origIdx, displayName, isCCS, sortKey };
                                 })
                                 .sort((a, b) => {
-                                    // Non-CCS first, (CCS) alphabetically at the bottom
                                     if (a.isCCS !== b.isCCS) return a.isCCS ? 1 : -1;
                                     return a.sortKey.localeCompare(b.sortKey, undefined, { sensitivity: 'base' });
                                 })
@@ -1835,6 +1839,13 @@ function runPulseBoardAutomation() {
                                             <span class="text-sm font-bold inline-flex items-center gap-2">
                                                 ${isCCS ? `<span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0" title="CCS"></span>` : ''}
                                                 <span>${escapeHtml(displayName)}</span>
+                                                ${isEditable ? `
+                                                    <button type="button" onclick="editHearingCaseName('${escapeHtml(list.id)}', ${origIdx})"
+                                                        class="p-0.5 rounded text-slate-400 hover:text-indigo-500 transition shrink-0"
+                                                        title="Edit name">
+                                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                ` : ''}
                                             </span>
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 ${badges.join('')}
@@ -1869,7 +1880,7 @@ function runPulseBoardAutomation() {
                                             </label>
                                         </div>
                                         ${isEditable
-                                            ? `<input type="text" value="${escapeHtml(note)}" placeholder="Add notes..."
+                                            ? `<input type="text" autocomplete="off" value="${escapeHtml(note)}" placeholder="Add notes..."
                                                 onchange="updateHearingNote('${escapeHtml(list.id)}', ${origIdx}, this.value)"
                                                 class="w-full px-3 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-300/70 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-violet-500" />`
                                             : (note ? `<div class="text-xs text-slate-700 dark:text-slate-200 pl-3 border-l-2 border-current/40 whitespace-pre-wrap">${escapeHtml(note)}</div>` : '')}
@@ -1896,12 +1907,8 @@ function runPulseBoardAutomation() {
                 c.packetReady = Boolean(checked);
                 c.packet = Boolean(checked);
             }
-            if (field === 'notificationsMade') {
-                c.notified = Boolean(checked);
-            }
-            if (field === 'chargeLetterReceived') {
-                c.chargeLetter = Boolean(checked);
-            }
+            if (field === 'notificationsMade') c.notified = Boolean(checked);
+            if (field === 'chargeLetterReceived') c.chargeLetter = Boolean(checked);
             c.lastUpdatedBy = currentUser;
             c.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated hearing checkbox`, `${getHearingCaseName(c)} • ${field}: ${checked ? 'Yes' : 'No'}`);
@@ -2036,43 +2043,21 @@ function runPulseBoardAutomation() {
                 return;
             }
             let idx = list.cases.findIndex(c => c && typeof c === 'object' && String(c.id) === String(caseId));
-            if (idx === -1 && /^\d+$/.test(caseId)) {
-                idx = parseInt(caseId, 10);
-            }
+            if (idx === -1 && /^\d+$/.test(caseId)) idx = parseInt(caseId, 10);
             if (idx < 0 || idx >= list.cases.length) {
                 closeModal('deleteHearingModal');
                 return;
             }
             const [removed] = list.cases.splice(idx, 1);
             const removedName = getHearingCaseName(removed) || 'Unknown case';
-
-            // If no cases remain in this list, remove the empty list card
             if (list.cases.length === 0) {
                 state.hearings = state.hearings.filter(l => l && String(l.id) !== String(listId));
             }
-
-            // Manually deleted items are NOT tallied to the Main Board; log only
             logAudit(`Manually deleted hearing case: ${removedName}`, `Reason: ${reason} (${list.date || 'No date'})`);
             closeModal('deleteHearingModal');
             persistState();
             render();
             showToast('Hearing case deleted and logged');
-        }
-
-        function toggleHearingFlag(listId, caseIdx, field, checked) {
-            if (!requireSignedIn()) return;
-            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
-            if (!list || !Array.isArray(list.cases) || !list.cases[caseIdx]) return;
-            if (typeof list.cases[caseIdx] === 'string') {
-                list.cases[caseIdx] = { name: list.cases[caseIdx] };
-            }
-            list.cases[caseIdx][field] = Boolean(checked);
-            if (field === 'packetReady') list.cases[caseIdx].packet = Boolean(checked);
-            list.cases[caseIdx].lastUpdatedBy = currentUser;
-            list.cases[caseIdx].lastUpdatedAt = new Date().toISOString();
-            logAudit(`Updated hearing checkbox`, `${getHearingCaseName(list.cases[caseIdx])} • ${field}: ${checked ? 'Yes' : 'No'}`);
-            persistState();
-            render();
         }
 
         // ===== DAKBOARD LINK & PDF EXPORTS =====
@@ -2082,7 +2067,6 @@ function runPulseBoardAutomation() {
                 ? `${base}?mode=dakboard`
                 : `${base}?mode=dakboard&view=${encodeURIComponent(view)}`;
 
-            // Use execCommand fallback for iframe/clipboard compatibility
             const ta = document.createElement('textarea');
             ta.value = url;
             ta.style.position = 'fixed';
@@ -2105,7 +2089,6 @@ function runPulseBoardAutomation() {
                 showToast('PDF library failed to load');
                 return;
             }
-            // Ensure auto-synced rows are completely up to date before printing
             syncPendingHearingsToMainBoard();
             syncDetailsToMainBoard();
 
@@ -2116,7 +2099,7 @@ function runPulseBoardAutomation() {
             const gap = 6;
             const cols = 3;
             const cardW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
-            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('main') : new Date().toLocaleString();
+            const lastUpdated = getLastUpdatedLabel();
 
             const cleanPdfText = (val) => String(val ?? '')
                 .replace(/[—–]/g, '-')
@@ -2158,7 +2141,6 @@ function runPulseBoardAutomation() {
                 return;
             }
 
-            // Use independent column Y cursors so tall sections never clip or waste space
             const colY = Array(cols).fill(26);
 
             sections.forEach((sec) => {
@@ -2169,13 +2151,11 @@ function runPulseBoardAutomation() {
                 const rowH = 8.2;
                 const cardH = Math.max(22, 12 + Math.max(1, subs.length) * rowH + 3);
 
-                // Pick the shortest column
                 let colIdx = 0;
                 for (let i = 1; i < cols; i++) {
                     if (colY[i] < colY[colIdx]) colIdx = i;
                 }
 
-                // Start a new page if it won't fit
                 if (colY[colIdx] + cardH > pageH - margin) {
                     doc.addPage();
                     pageNum++;
@@ -2187,13 +2167,11 @@ function runPulseBoardAutomation() {
                 const x = margin + colIdx * (cardW + gap);
                 const y = colY[colIdx];
 
-                // Printer-friendly DAKboard card
                 doc.setFillColor(255, 255, 255);
                 doc.setDrawColor(148, 163, 184);
                 doc.setLineWidth(0.35);
                 doc.roundedRect(x, y, cardW, cardH, 2.5, 2.5, 'FD');
 
-                // Header bar
                 doc.setFillColor(226, 232, 240);
                 doc.roundedRect(x, y, cardW, 9, 2.5, 2.5, 'F');
                 doc.rect(x, y + 5, cardW, 4, 'F');
@@ -2205,7 +2183,6 @@ function runPulseBoardAutomation() {
                 const safeTitle = cleanPdfText(sec.title || sec.name || 'Section');
                 doc.text(doc.splitTextToSize(safeTitle, cardW - 7)[0] || safeTitle, x + 3.5, y + 6.1);
 
-                // Subsection rows
                 if (!subs.length) {
                     doc.setFontSize(8.5);
                     doc.setFont(undefined, 'italic');
@@ -2253,7 +2230,7 @@ function runPulseBoardAutomation() {
             const pageH = doc.internal.pageSize.getHeight();
             const margin = 12;
             const contentW = pageW - margin * 2;
-            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('hearings') : new Date().toLocaleString();
+            const lastUpdated = getLastUpdatedLabel();
 
             const drawHeader = (pageNum) => {
                 doc.setFillColor(241, 245, 249);
@@ -2281,7 +2258,6 @@ function runPulseBoardAutomation() {
 
                 if (y > pageH - 42) { doc.addPage(); pageNum++; y = drawHeader(pageNum); }
 
-                // Section Banner matching DAKboard header
                 doc.setFillColor(226, 232, 240);
                 doc.roundedRect(margin, y, contentW, 9.5, 2, 2, 'F');
                 doc.setDrawColor(148, 163, 184);
@@ -2297,8 +2273,8 @@ function runPulseBoardAutomation() {
                 cases.sort((a, b) => {
                     const na = getHearingCaseName(a).replace(/^\d+[\.\)]\s*/, '').trim();
                     const nb = getHearingCaseName(b).replace(/^\d+[\.\)]\s*/, '').trim();
-                    const ca = /\(CCS\)/i.test(na);
-                    const cb = /\(CCS\)/i.test(nb);
+                    const ca = isCCSEntry(na);
+                    const cb = isCCSEntry(nb);
                     if (ca !== cb) return ca ? 1 : -1;
                     return na.localeCompare(nb, undefined, { sensitivity: 'base' });
                 });
@@ -2306,7 +2282,7 @@ function runPulseBoardAutomation() {
                 cases.forEach(c => {
                     const obj = (c && typeof c === 'object') ? c : {};
                     const name = getHearingCaseName(c).replace(/^\d+[\.\)]\s*/, '').trim();
-                    const isCCS = /\(CCS\)/i.test(name);
+                    const isCCS = isCCSEntry(name);
                     const isD = Boolean(obj.downloadsCompleted || obj.downloads || obj.packetReady || obj.packet);
                     const isN = Boolean(obj.notificationsMade || obj.notified);
                     const isL = Boolean(obj.chargeLetterReceived || obj.chargeLetter);
@@ -2315,7 +2291,6 @@ function runPulseBoardAutomation() {
                     const boxH = obj.notes ? 31 : 26;
                     if (y + boxH > pageH - margin) { doc.addPage(); pageNum++; y = drawHeader(pageNum); }
 
-                    // Subtle printer-friendly tint matching red/yellow/green status
                     if (doneCount === 3) doc.setFillColor(236, 253, 245);
                     else if (doneCount > 0) doc.setFillColor(255, 251, 235);
                     else doc.setFillColor(255, 241, 242);
@@ -2323,7 +2298,6 @@ function runPulseBoardAutomation() {
                     doc.setLineWidth(0.45);
                     doc.roundedRect(margin, y, contentW, boxH, 2.5, 2.5, 'FD');
 
-                    // Name + optional CCS dot + X/3 badge
                     let nameX = margin + 4;
                     if (isCCS) {
                         doc.setFillColor(225, 29, 72);
@@ -2338,7 +2312,6 @@ function runPulseBoardAutomation() {
                     doc.setFontSize(8.5);
                     doc.text(`${doneCount}/3`, margin + contentW - 4, y + 6, { align: 'right' });
 
-                    // Checkbox status line
                     doc.setFontSize(8.5);
                     doc.setFont(undefined, 'normal');
                     doc.setTextColor(51, 65, 85);
@@ -2356,7 +2329,6 @@ function runPulseBoardAutomation() {
                         lineY += 5;
                     }
 
-                    // Generous handwritten note lines
                     doc.setDrawColor(148, 163, 184);
                     doc.setLineWidth(0.25);
                     doc.setFont(undefined, 'normal');
@@ -2386,7 +2358,7 @@ function runPulseBoardAutomation() {
             const pageH = doc.internal.pageSize.getHeight();
             const margin = 12;
             const contentW = pageW - margin * 2;
-            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('details') : new Date().toLocaleString();
+            const lastUpdated = getLastUpdatedLabel();
 
             const drawHeader = (pageNum) => {
                 doc.setFillColor(241, 245, 249);
@@ -2440,7 +2412,6 @@ function runPulseBoardAutomation() {
                     doc.text(doc.splitTextToSize(`Notes: ${String(item.notes)}`, contentW - 40)[0], margin + 4, y + 17);
                 }
 
-                // Right color-coded Days Left / Over box
                 const boxW = 30;
                 const bx = margin + contentW - boxW - 2.5;
                 const by = y + 2;
@@ -2519,7 +2490,6 @@ function runPulseBoardAutomation() {
                 container.innerHTML = `<div class="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No active detail assignments.</div>`;
                 return;
             }
-            // Sort oldest to newest by startDate
             details.sort((a, b) => {
                 const da = a && a.startDate ? String(a.startDate) : '9999-12-31';
                 const db = b && b.startDate ? String(b.startDate) : '9999-12-31';
@@ -2528,7 +2498,6 @@ function runPulseBoardAutomation() {
             const isEditable = currentRole !== 'locked' && !isDakboardMode;
             container.innerHTML = details.map(item => {
                 const m = getDetailMetrics(item.startDate);
-                // Color-coded box based on elapsed days: 0-90 green, 91-115 yellow, 116-120+ red
                 const daysBoxClass = m.elapsed >= 116
                     ? 'bg-rose-600 text-white border-rose-500 shadow-rose-500/30'
                     : (m.elapsed >= 91
@@ -2583,7 +2552,9 @@ function runPulseBoardAutomation() {
         window.onload = function () {
             if (isDakboardMode) {
                 document.body.classList.add('dakboard-mode');
+                startDakboardAutoScroll();
             }
+            disableAllAutocomplete(document);
             startLiveClock();
             setSyncStatus('online');
             updateRoleUI();
@@ -2594,10 +2565,10 @@ function runPulseBoardAutomation() {
     <!-- Firebase Realtime Sync -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInWithCustomToken, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        const defaultFirebaseConfig = {
+        const firebaseConfig = {
             apiKey: "AIzaSyDyynFMCshi7NfsfYP3ChXZEOMVyTToLaw",
             authDomain: "pulseboard-e688e.firebaseapp.com",
             projectId: "pulseboard-e688e",
@@ -2607,9 +2578,6 @@ function runPulseBoardAutomation() {
             measurementId: "G-XZ1DBXL44C"
         };
 
-        const appId = 'pulseboard-e688e';
-        const firebaseConfig = defaultFirebaseConfig;
-
         (async () => {
             try {
                 const app = initializeApp(firebaseConfig);
@@ -2617,18 +2585,14 @@ function runPulseBoardAutomation() {
                 const db = getFirestore(app);
 
                 setSyncStatus('syncing');
-
-                // Point directly to the live GitHub document path
                 const stateDocRef = doc(db, 'pulseboard', 'main_state');
 
-                // Attempt anonymous auth without blocking DAKboard read-only display
                 try {
                     await signInAnonymously(auth);
                 } catch (authErr) {
                     console.warn('Anonymous auth skipped (iframe/restricted context):', authErr);
                 }
 
-                // Helper to convert Firestore REST value format to plain JS
                 function parseFirestoreValue(v) {
                     if (!v || typeof v !== 'object') return null;
                     if ('stringValue' in v) return v.stringValue;
@@ -2648,7 +2612,6 @@ function runPulseBoardAutomation() {
                     return null;
                 }
 
-                // REST fallback for DAKboard iframes that block Firebase WebSockets/Auth
                 async function fetchLiveRestState() {
                     try {
                         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/pulseboard/main_state?key=${firebaseConfig.apiKey}`);
@@ -2665,6 +2628,7 @@ function runPulseBoardAutomation() {
                         if (Array.isArray(remote.hearings)) window.state.hearings = remote.hearings;
                         if (Array.isArray(remote.details)) window.state.details = remote.details;
                         if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
+                        if (remote.updatedAt) window.state.updatedAt = remote.updatedAt;
                         setSyncStatus('online');
                         applyCurrentView();
                         return true;
@@ -2674,7 +2638,6 @@ function runPulseBoardAutomation() {
                     }
                 }
 
-                // Expose save function for main script
                 window._saveStateFn = async (nextState) => {
                     if (!auth.currentUser) return;
                     try {
@@ -2695,7 +2658,6 @@ function runPulseBoardAutomation() {
                     }
                 };
 
-                // Realtime listener with error callback & REST fallback
                 onSnapshot(
                     stateDocRef,
                     async (snapshot) => {
@@ -2707,13 +2669,13 @@ function runPulseBoardAutomation() {
                                 if (Array.isArray(remote.hearings)) window.state.hearings = remote.hearings;
                                 if (Array.isArray(remote.details)) window.state.details = remote.details;
                                 if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
+                                if (remote.updatedAt) window.state.updatedAt = remote.updatedAt;
                             }
                         } else {
-                            // Show a helpful diagnostic message so we can confirm the exact path in Firebase Console
                             const banner = document.getElementById('firestoreStatusBanner');
                             const text = document.getElementById('firestoreStatusText');
                             if (banner && text) {
-                                text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state. Check Firebase Console → Firestore Database → Data for the exact collection/document path.`;
+                                text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state.`;
                                 banner.classList.remove('hidden');
                             }
                             if (auth.currentUser) window._saveStateFn(window.state);
@@ -2740,7 +2702,6 @@ function runPulseBoardAutomation() {
                     }
                 );
 
-                // In DAKboard mode, also kick off an immediate REST fetch so data shows right away
                 if (isDakboardMode) {
                     fetchLiveRestState();
                 }
