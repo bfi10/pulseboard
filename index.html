@@ -1783,7 +1783,42 @@ function readFsValue(val) {
 function emailMainBoardPdf(subjectLabel) {
   const res = UrlFetchApp.fetch(getDocUrl(), { muteHttpExceptions: true });
   const doc = JSON.parse(res.getContentText());
-  const sectionsField = (doc.fields && doc.fields.sections && doc.fields.sections.arrayValue && doc.fields.sections.arrayValue.values) || [];
+  const fields = doc.fields || {};
+  const sectionsField = (fields.sections && fields.sections.arrayValue && fields.sections.arrayValue.values) || [];
+  const hearingsField = (fields.hearings && fields.hearings.arrayValue && fields.hearings.arrayValue.values) || [];
+
+  // Recompute live Pending Hearings counts exactly like the Main Board PDF
+  const pendingCounts = {
+    patrol: { chiefs: 0, safety: 0 },
+    dispatcher: { chiefs: 0, safety: 0 },
+    other: { chiefs: 0, safety: 0 }
+  };
+  const countCase = (name, typeKey) => {
+    const s = String(name || '').toUpperCase();
+    const role = (s.includes('(CCS)') || /\bCCS\b/.test(s)) ? 'dispatcher'
+      : ((s.includes('(PO)') || /\bPO\b/.test(s)) ? 'patrol' : 'other');
+    pendingCounts[role][typeKey] = (pendingCounts[role][typeKey] || 0) + 1;
+  };
+  const extractName = (val) => {
+    if (!val) return '';
+    if (val.stringValue !== undefined) return val.stringValue;
+    const f = (val.mapValue && val.mapValue.fields) || {};
+    return String(readFsValue(f.name) || readFsValue(f.label) || readFsValue(f.title) || readFsValue(f.person) || readFsValue(f.officer) || '');
+  };
+  hearingsField.forEach(h => {
+    const hf = (h.mapValue && h.mapValue.fields) || {};
+    const chiefArr = (hf.chief && hf.chief.arrayValue && hf.chief.arrayValue.values) || [];
+    const safetyArr = (hf.safety && hf.safety.arrayValue && hf.safety.arrayValue.values) || [];
+    const casesArr = (hf.cases && hf.cases.arrayValue && hf.cases.arrayValue.values) || [];
+    if (chiefArr.length || safetyArr.length) {
+      chiefArr.forEach(c => countCase(extractName(c), 'chiefs'));
+      safetyArr.forEach(c => countCase(extractName(c), 'safety'));
+    } else {
+      const hType = String(readFsValue(hf.type) || '').toLowerCase().includes('safety') ? 'safety' : 'chiefs';
+      casesArr.forEach(c => countCase(extractName(c), hType));
+    }
+  });
+
   const colorMap = {
     indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
     teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
@@ -1792,7 +1827,7 @@ function emailMainBoardPdf(subjectLabel) {
   };
   const now = new Date();
   const dateStr = (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
-    now.getDate().toString().padStart(2, '0') + '-' + now.getFullYear() + ' ' +
+    now.getDate().toString().padStart(2, '0') + '-' + now.getFullYear() + ' at ' +
     now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const logoUrl = 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png';
 
@@ -1812,13 +1847,14 @@ function emailMainBoardPdf(subjectLabel) {
   });
   const luDate = latestMs ? new Date(latestMs) : null;
   const lastUpdatedStr = luDate
-    ? (luDate.getMonth() + 1).toString().padStart(2, '0') + '-' + luDate.getDate().toString().padStart(2, '0') + '-' + luDate.getFullYear() + ' ' + luDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    ? (luDate.getMonth() + 1).toString().padStart(2, '0') + '-' + luDate.getDate().toString().padStart(2, '0') + '-' + luDate.getFullYear() + ' at ' + luDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : 'N/A';
 
   let cardsHtml = '';
   sectionsField.forEach(s => {
     const sf = (s.mapValue && s.mapValue.fields) || {};
     const title = String(readFsValue(sf.title) || readFsValue(sf.name) || 'Untitled');
+    const titleLower = title.trim().toLowerCase();
     const rawColor = String(readFsValue(sf.color) || 'indigo').trim().toLowerCase();
     const accent = rawColor.startsWith('#') ? rawColor : (colorMap[rawColor] || '#6366f1');
     const subsArr = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) ||
@@ -1829,28 +1865,42 @@ function emailMainBoardPdf(subjectLabel) {
     subsArr.forEach(sub => {
       const subf = (sub.mapValue && sub.mapValue.fields) || {};
       const lbl = String(readFsValue(subf.label) || readFsValue(subf.name) || '');
-      const val = readFsValue(subf.value);
-      rowsHtml += '<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#1e293b;">' + lbl + '</td>' +
-        '<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:bold;color:#0f172a;text-align:right;width:60px;">' + (val === '' ? 0 : val) + '</td></tr>';
+      const lblLower = lbl.toLowerCase().replace(/['’]/g, '');
+      let val = readFsValue(subf.value);
+      if (val === '') val = 0;
+
+      // Override with live pending hearing counts if this is a Pending row
+      if (lblLower.includes('pending')) {
+        const typeKey = lblLower.includes('safety') ? 'safety' : (lblLower.includes('chief') ? 'chiefs' : '');
+        if (typeKey) {
+          if (titleLower === 'patrol officers') val = pendingCounts.patrol[typeKey];
+          else if (titleLower === 'radio') val = pendingCounts.dispatcher[typeKey];
+          else if (titleLower === 'other') val = pendingCounts.other[typeKey];
+        }
+      }
+
+      rowsHtml += '<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:11.5px;color:#1e293b;">' + lbl + '</td>' +
+        '<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:bold;color:#0f172a;text-align:right;width:56px;">' + val + '</td></tr>';
     });
 
-    cardsHtml += '<div style="display:inline-block;vertical-align:top;width:47%;margin:0 1.2% 14px 1.2%;border:1px solid #cbd5e1;border-top:4px solid ' + accent + ';border-radius:8px;overflow:hidden;background:#ffffff;">' +
-      '<div style="background:#f8fafc;padding:8px 12px;font-weight:bold;font-size:13px;color:' + accent + ';border-bottom:1px solid #e2e8f0;">' + title + '</div>' +
+    cardsHtml += '<div style="display:inline-block;vertical-align:top;width:47.5%;margin:0 1% 14px 1%;border:1px solid #cbd5e1;border-top:5px solid ' + accent + ';border-radius:7px;overflow:hidden;background:#ffffff;page-break-inside:avoid;">' +
+      '<div style="background:#f8fafc;padding:8px 12px;font-weight:bold;font-size:12.5px;color:' + accent + ';border-bottom:1px solid #e2e8f0;">' + title + '</div>' +
       '<table style="width:100%;border-collapse:collapse;">' + rowsHtml + '</table></div>';
   });
 
-  const html = '<html><body style="font-family:Arial,sans-serif;margin:0;padding:0;color:#0f172a;">' +
-    '<div style="background:#0f172a;color:#ffffff;padding:16px 24px;margin-bottom:18px;display:flex;align-items:center;">' +
-    '<img src="' + logoUrl + '" style="width:44px;height:44px;object-fit:contain;margin-right:14px;vertical-align:middle;" />' +
+  const html = '<html><head><style>@page { size: letter landscape; margin: 0.3in; }</style></head>' +
+    '<body style="font-family:Arial,sans-serif;margin:0;padding:0;color:#0f172a;">' +
+    '<div style="background:#0f172a;color:#ffffff;padding:14px 20px;margin-bottom:16px;border-radius:6px;">' +
+    '<img src="' + logoUrl + '" style="width:40px;height:40px;object-fit:contain;margin-right:12px;vertical-align:middle;" />' +
     '<div style="display:inline-block;vertical-align:middle;">' +
-    '<div style="font-size:20px;font-weight:bold;">PulseBoard Report</div>' +
-    '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">' + subjectLabel + ' &nbsp;|&nbsp; Generated: ' + dateStr + ' &nbsp;|&nbsp; Last Updated: ' + lastUpdatedStr + '</div></div></div>' +
-    '<div style="padding:0 12px;">' + cardsHtml + '</div></body></html>';
+    '<div style="font-size:19px;font-weight:bold;">PulseBoard Report</div>' +
+    '<div style="font-size:10px;color:#cbd5e1;margin-top:2px;">Generated ' + dateStr + ' &nbsp;|&nbsp; Last Updated: ' + lastUpdatedStr + '</div></div></div>' +
+    '<div>' + cardsHtml + '</div></body></html>';
 
   const pdf = HtmlService.createHtmlOutput(html).getAs('application/pdf').setName('PulseBoard Report.pdf');
   MailApp.sendEmail({
     to: RECIPIENTS,
-    subject: 'PulseBoard — ' + subjectLabel,
+    subject: 'PulseBoard Report — ' + subjectLabel,
     htmlBody: '<p>Attached is the automated <strong>PulseBoard Report</strong> PDF.</p>',
     attachments: [pdf]
   });
