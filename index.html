@@ -8,101 +8,120 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] }
-                }
-            }
+            darkMode: 'class'
         };
     </script>
-    <!-- Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- jsPDF for PDF Exports -->
+    <!-- jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            overflow-x: hidden;
-        }
         /* Role visibility helpers */
         body.mode-locked .edit-only,
-        body.mode-locked .admin-only {
-            display: none !important;
-        }
-        body.mode-user .admin-only {
-            display: none !important;
-        }
-        body:not(.mode-locked) .locked-only {
-            display: none !important;
-        }
-        /* DAKboard TV mode */
+        body.mode-locked .admin-only { display: none !important; }
+        body.mode-user .admin-only,
+        body.mode-user .locked-only { display: none !important; }
+        body.mode-admin .locked-only { display: none !important; }
+        body.dakboard-mode .dakboard-hide,
         body.dakboard-mode .edit-only,
         body.dakboard-mode .admin-only,
-        body.dakboard-mode .locked-only,
-        body.dakboard-mode .dakboard-hide {
-            display: none !important;
-        }
-        body.dakboard-mode #sectionsGrid,
-        body.dakboard-mode #hearingsView,
-        body.dakboard-mode #hearingsDynamicList,
-        body.dakboard-mode #detailsView,
-        body.dakboard-mode #detailsDynamicList {
-            overflow: visible !important;
-        }
-        /* Enhanced TV / Distance Readability */
+        body.dakboard-mode .locked-only { display: none !important; }
+
+        /* Enhanced 65-inch TV / Distance Readability */
         body.dakboard-mode main {
             max-width: 100% !important;
-            padding: 1.5rem 2.25rem !important;
+            padding: 2rem 3rem !important;
         }
         body.dakboard-mode header .max-w-7xl {
             max-width: 100% !important;
-            padding: 1rem 2.25rem !important;
+            padding: 1.25rem 3rem !important;
         }
         body.dakboard-mode header h1 {
-            font-size: 1.75rem !important;
+            font-size: 2.5rem !important;
+            line-height: 1.1 !important;
+        }
+        body.dakboard-mode header .w-12.h-12,
+        body.dakboard-mode header .sm\:w-14.sm\:h-14 {
+            width: 4.5rem !important;
+            height: 4.5rem !important;
         }
         body.dakboard-mode #liveClock {
-            font-size: 1rem !important;
+            font-size: 1.35rem !important;
+        }
+        body.dakboard-mode #roleBadge {
+            font-size: 0.9rem !important;
+            padding: 0.25rem 0.6rem !important;
         }
         body.dakboard-mode #sectionsGrid {
-            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)) !important;
-            gap: 1.75rem !important;
+            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)) !important;
+            gap: 2.25rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section {
+            border-radius: 1.75rem !important;
         }
         body.dakboard-mode #sectionsGrid section h2 {
-            font-size: 1.5rem !important;
+            font-size: 2.15rem !important;
+            line-height: 1.2 !important;
+        }
+        body.dakboard-mode #sectionsGrid section .px-5.py-3\.5 {
+            padding: 1.25rem 1.75rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section .p-4 {
+            padding: 1.5rem 1.75rem !important;
+        }
+        body.dakboard-mode #sectionsGrid section .p-2\.5 {
+            padding: 1rem 1.25rem !important;
         }
         body.dakboard-mode #sectionsGrid section .text-sm {
-            font-size: 1.2rem !important;
-            line-height: 1.4 !important;
+            font-size: 1.65rem !important;
+            line-height: 1.35 !important;
+            font-weight: 700 !important;
         }
         body.dakboard-mode #sectionsGrid section input[type="number"] {
-            font-size: 1.85rem !important;
-            width: 4.5rem !important;
+            font-size: 2.6rem !important;
+            width: 6rem !important;
+            line-height: 1.1 !important;
+        }
+        body.dakboard-mode #hearingsView h2,
+        body.dakboard-mode #detailsView h2 {
+            font-size: 2.25rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList {
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)) !important;
+            gap: 2rem !important;
         }
         body.dakboard-mode #hearingsDynamicList h3,
         body.dakboard-mode #detailsDynamicList h3 {
-            font-size: 1.45rem !important;
+            font-size: 2rem !important;
+            line-height: 1.2 !important;
         }
         body.dakboard-mode #hearingsDynamicList .text-sm,
         body.dakboard-mode #detailsDynamicList .text-sm {
-            font-size: 1.2rem !important;
+            font-size: 1.65rem !important;
+            line-height: 1.35 !important;
         }
         body.dakboard-mode #hearingsDynamicList .text-xs,
         body.dakboard-mode #detailsDynamicList .text-xs {
-            font-size: 1rem !important;
+            font-size: 1.3rem !important;
+            line-height: 1.4 !important;
+        }
+        body.dakboard-mode #hearingsDynamicList .text-\[10px\],
+        body.dakboard-mode #detailsDynamicList .text-\[10px\] {
+            font-size: 1.05rem !important;
+            padding: 0.25rem 0.65rem !important;
         }
         body.dakboard-mode #hearingsDynamicList input[type="checkbox"] {
-            width: 1.25rem !important;
-            height: 1.25rem !important;
+            width: 1.75rem !important;
+            height: 1.75rem !important;
+        }
+        body.dakboard-mode #hearingsDynamicList input[type="text"],
+        body.dakboard-mode #detailsDynamicList input[type="text"] {
+            font-size: 1.3rem !important;
+            padding: 0.65rem 0.9rem !important;
         }
         body.dakboard-mode #hearingsDynamicList .p-3,
         body.dakboard-mode #detailsDynamicList .p-4 {
-            padding: 1.15rem 1.35rem !important;
+            padding: 1.5rem 1.75rem !important;
         }
         /* Drag visual feedback */
         .dragging {
