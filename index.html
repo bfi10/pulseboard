@@ -1763,33 +1763,95 @@ function runPulseBoardAutomation() {
   }
 }
 
+// Legacy trigger compatibility wrapper
+function sendPdfReport() {
+  emailMainBoardPdf('Scheduled Wednesday Report');
+}
+
 function getDocUrl() {
   return 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/' + DOC_PATH;
+}
+
+function readFsValue(val) {
+  if (!val) return '';
+  if (val.stringValue !== undefined) return val.stringValue;
+  if (val.integerValue !== undefined) return Number(val.integerValue);
+  if (val.doubleValue !== undefined) return Number(val.doubleValue);
+  return '';
 }
 
 function emailMainBoardPdf(subjectLabel) {
   const res = UrlFetchApp.fetch(getDocUrl(), { muteHttpExceptions: true });
   const doc = JSON.parse(res.getContentText());
-  const sections = (doc.fields && doc.fields.sections && doc.fields.sections.arrayValue && doc.fields.sections.arrayValue.values) || [];
-  let html = '<h2>PulseBoard Report — ' + subjectLabel + '</h2><p>' + new Date().toLocaleString() + '</p>';
-  sections.forEach(s => {
-    const sf = s.mapValue.fields || {};
-    const title = (sf.title && sf.title.stringValue) || 'Untitled';
-    html += '<h3>' + title + '</h3><ul>';
-    const subs = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) || [];
-    subs.forEach(sub => {
-      const subf = sub.mapValue.fields || {};
-      const lbl = (subf.label && subf.label.stringValue) || '';
-      const val = (subf.value && (subf.value.integerValue || subf.value.doubleValue)) || 0;
-      html += '<li><strong>' + lbl + ':</strong> ' + val + '</li>';
+  const sectionsField = (doc.fields && doc.fields.sections && doc.fields.sections.arrayValue && doc.fields.sections.arrayValue.values) || [];
+  const colorMap = {
+    indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
+    teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
+    amber: '#f59e0b', orange: '#f97316', red: '#ef4444', rose: '#f43f5e',
+    pink: '#ec4899', purple: '#a855f7', violet: '#8b5cf6', slate: '#64748b'
+  };
+  const now = new Date();
+  const dateStr = (now.getMonth() + 1).toString().padStart(2, '0') + '-' +
+    now.getDate().toString().padStart(2, '0') + '-' + now.getFullYear() + ' ' +
+    now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const logoUrl = 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png';
+
+  // Find latest lastUpdatedAt across sections & subsections
+  let latestMs = 0;
+  sectionsField.forEach(s => {
+    const sf = (s.mapValue && s.mapValue.fields) || {};
+    const subsArr = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) ||
+      (sf.subsections && sf.subsections.arrayValue && sf.subsections.arrayValue.values) ||
+      (sf.items && sf.items.arrayValue && sf.items.arrayValue.values) || [];
+    subsArr.forEach(sub => {
+      const subf = (sub.mapValue && sub.mapValue.fields) || {};
+      const ts = readFsValue(subf.lastUpdatedAt);
+      const ms = ts ? new Date(ts).getTime() : 0;
+      if (ms > latestMs) latestMs = ms;
     });
-    html += '</ul>';
   });
+  const luDate = latestMs ? new Date(latestMs) : null;
+  const lastUpdatedStr = luDate
+    ? (luDate.getMonth() + 1).toString().padStart(2, '0') + '-' + luDate.getDate().toString().padStart(2, '0') + '-' + luDate.getFullYear() + ' ' + luDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : 'N/A';
+
+  let cardsHtml = '';
+  sectionsField.forEach(s => {
+    const sf = (s.mapValue && s.mapValue.fields) || {};
+    const title = String(readFsValue(sf.title) || readFsValue(sf.name) || 'Untitled');
+    const rawColor = String(readFsValue(sf.color) || 'indigo').trim().toLowerCase();
+    const accent = rawColor.startsWith('#') ? rawColor : (colorMap[rawColor] || '#6366f1');
+    const subsArr = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) ||
+      (sf.subsections && sf.subsections.arrayValue && sf.subsections.arrayValue.values) ||
+      (sf.items && sf.items.arrayValue && sf.items.arrayValue.values) || [];
+
+    let rowsHtml = '';
+    subsArr.forEach(sub => {
+      const subf = (sub.mapValue && sub.mapValue.fields) || {};
+      const lbl = String(readFsValue(subf.label) || readFsValue(subf.name) || '');
+      const val = readFsValue(subf.value);
+      rowsHtml += '<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#1e293b;">' + lbl + '</td>' +
+        '<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:bold;color:#0f172a;text-align:right;width:60px;">' + (val === '' ? 0 : val) + '</td></tr>';
+    });
+
+    cardsHtml += '<div style="display:inline-block;vertical-align:top;width:47%;margin:0 1.2% 14px 1.2%;border:1px solid #cbd5e1;border-top:4px solid ' + accent + ';border-radius:8px;overflow:hidden;background:#ffffff;">' +
+      '<div style="background:#f8fafc;padding:8px 12px;font-weight:bold;font-size:13px;color:' + accent + ';border-bottom:1px solid #e2e8f0;">' + title + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;">' + rowsHtml + '</table></div>';
+  });
+
+  const html = '<html><body style="font-family:Arial,sans-serif;margin:0;padding:0;color:#0f172a;">' +
+    '<div style="background:#0f172a;color:#ffffff;padding:16px 24px;margin-bottom:18px;display:flex;align-items:center;">' +
+    '<img src="' + logoUrl + '" style="width:44px;height:44px;object-fit:contain;margin-right:14px;vertical-align:middle;" />' +
+    '<div style="display:inline-block;vertical-align:middle;">' +
+    '<div style="font-size:20px;font-weight:bold;">PulseBoard Report</div>' +
+    '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">' + subjectLabel + ' &nbsp;|&nbsp; Generated: ' + dateStr + ' &nbsp;|&nbsp; Last Updated: ' + lastUpdatedStr + '</div></div></div>' +
+    '<div style="padding:0 12px;">' + cardsHtml + '</div></body></html>';
+
   const pdf = HtmlService.createHtmlOutput(html).getAs('application/pdf').setName('PulseBoard Report.pdf');
   MailApp.sendEmail({
     to: RECIPIENTS,
     subject: 'PulseBoard — ' + subjectLabel,
-    htmlBody: '<p>Attached is the automated PulseBoard PDF report.</p>',
+    htmlBody: '<p>Attached is the automated <strong>PulseBoard Report</strong> PDF.</p>',
     attachments: [pdf]
   });
 }
@@ -1799,9 +1861,12 @@ function resetMainBoardToZero() {
   const doc = JSON.parse(res.getContentText());
   const sections = (doc.fields && doc.fields.sections && doc.fields.sections.arrayValue && doc.fields.sections.arrayValue.values) || [];
   sections.forEach(s => {
-    const subs = (s.mapValue.fields.subs && s.mapValue.fields.subs.arrayValue && s.mapValue.fields.subs.arrayValue.values) || [];
+    const sf = (s.mapValue && s.mapValue.fields) || {};
+    const subs = (sf.subs && sf.subs.arrayValue && sf.subs.arrayValue.values) || [];
     subs.forEach(sub => {
-      sub.mapValue.fields.value = { integerValue: '0' };
+      if (sub.mapValue && sub.mapValue.fields) {
+        sub.mapValue.fields.value = { integerValue: '0' };
+      }
     });
   });
   UrlFetchApp.fetch(getDocUrl() + '?updateMask.fieldPaths=sections', {
@@ -1832,86 +1897,273 @@ function resetMainBoardToZero() {
         }
 
         // ===== PDF EXPORTS =====
+        function getPdfTimestamp() {
+            const now = new Date();
+            const date = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`;
+            const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            const fileStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
+            return { now, date, time, fileStamp };
+        }
+
+        function getLastUpdatedLabel(scope) {
+            let latestMs = 0;
+            const check = (item) => {
+                if (!item || !item.lastUpdatedAt) return;
+                const ms = new Date(item.lastUpdatedAt).getTime();
+                if (!isNaN(ms) && ms > latestMs) latestMs = ms;
+            };
+            if (scope === 'main' || scope === 'all') {
+                (Array.isArray(state.sections) ? state.sections : []).forEach(sec => {
+                    check(sec);
+                    (Array.isArray(sec?.subs) ? sec.subs : []).forEach(check);
+                });
+            } else if (scope === 'hearings') {
+                (Array.isArray(state.hearings) ? state.hearings : []).forEach(list => {
+                    check(list);
+                    (Array.isArray(list?.cases) ? list.cases : []).forEach(check);
+                });
+            } else if (scope === 'details') {
+                (Array.isArray(state.details) ? state.details : []).forEach(check);
+            }
+            if (!latestMs && Array.isArray(state.auditLog) && state.auditLog[0]?.at) {
+                const ms = new Date(state.auditLog[0].at).getTime();
+                if (!isNaN(ms)) latestMs = ms;
+            }
+            if (!latestMs) return 'N/A';
+            const d = new Date(latestMs);
+            const datePart = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`;
+            const timePart = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            return `${datePart} at ${timePart}`;
+        }
+
+        function hexToRgb(hex) {
+            const map = {
+                indigo: '#6366f1', blue: '#3b82f6', sky: '#0ea5e9', cyan: '#06b6d4',
+                teal: '#14b8a6', emerald: '#10b981', green: '#22c55e', lime: '#84cc16',
+                amber: '#f59e0b', orange: '#f97316', red: '#ef4444', rose: '#f43f5e',
+                pink: '#ec4899', purple: '#a855f7', violet: '#8b5cf6', slate: '#64748b'
+            };
+            const raw = String(hex || '').trim().toLowerCase();
+            const clean = (raw.startsWith('#') ? raw : (map[raw] || '#6366f1')).replace('#', '');
+            const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+            const num = parseInt(full, 16);
+            if (isNaN(num)) return [99, 102, 241];
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        function drawPdfBanner(doc, title, subtitle, pageW) {
+            doc.setFillColor(15, 23, 42);
+            doc.rect(0, 0, pageW, 56, 'F');
+            const logoImg = document.querySelector('header img');
+            let textX = 32;
+            if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+                try {
+                    doc.addImage(logoImg, 'PNG', 28, 8, 40, 40);
+                    textX = 78;
+                } catch (_) {}
+            }
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(19);
+            doc.text(title, textX, 31);
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(203, 213, 225);
+            doc.text(subtitle, textX, 45);
+        }
+
         function exportPDF() {
             if (!requireSignedIn()) return;
+            syncPendingHearingsToMainBoard();
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const now = new Date();
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, doc.internal.pageSize.getWidth(), 56, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(20);
-            doc.text('PulseBoard Report', 32, 35);
-            doc.setFontSize(10);
-            doc.text(now.toLocaleString(), doc.internal.pageSize.getWidth() - 180, 34);
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const { date, time, fileStamp } = getPdfTimestamp();
+            const lastUpdated = getLastUpdatedLabel('main');
 
-            let y = 85;
-            doc.setTextColor(15, 23, 42);
-            for (const sec of state.sections) {
-                if (!sec) continue;
-                doc.setFontSize(13);
-                doc.text(String(sec.title || sec.name || 'Untitled'), 32, y);
-                y += 18;
-                doc.setFontSize(10);
+            drawPdfBanner(doc, 'PulseBoard Report', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+
+            const marginX = 28;
+            const gutter = 18;
+            const colW = (pageW - marginX * 2 - gutter) / 2;
+            let colY = [76, 76];
+
+            const sections = Array.isArray(state.sections) ? state.sections : [];
+            sections.forEach((sec, idx) => {
+                if (!sec) return;
                 const subs = Array.isArray(sec.subs) ? sec.subs : [];
-                for (const sub of subs) {
-                    if (!sub) continue;
-                    const label = String(sub.label || sub.name || '');
-                    const val = sub.value ?? 0;
-                    doc.text(`• ${label}: ${val}`, 44, y);
-                    y += 15;
+                const cardH = 30 + Math.max(1, subs.length) * 19 + 8;
+                let col = colY[0] <= colY[1] ? 0 : 1;
+                if (colY[col] + cardH > pageH - 28) {
+                    const other = col === 0 ? 1 : 0;
+                    if (colY[other] + cardH <= pageH - 28) {
+                        col = other;
+                    } else {
+                        doc.addPage();
+                        drawPdfBanner(doc, 'PulseBoard Report (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+                        colY = [76, 76];
+                        col = 0;
+                    }
                 }
-                y += 12;
-                if (y > 540) { doc.addPage(); y = 48; }
-            }
-            const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-            doc.save(`Pulseboard_${stamp}.pdf`);
+
+                const x = marginX + col * (colW + gutter);
+                const y = colY[col];
+                const [r, g, b] = hexToRgb(sec.color);
+
+                // Card background & border
+                doc.setFillColor(255, 255, 255);
+                doc.setDrawColor(203, 213, 225);
+                doc.roundedRect(x, y, colW, cardH, 6, 6, 'FD');
+
+                // Accent top bar
+                doc.setFillColor(r, g, b);
+                doc.rect(x, y, colW, 5, 'F');
+
+                // Header strip
+                doc.setFillColor(248, 250, 252);
+                doc.rect(x + 1, y + 5, colW - 2, 23, 'F');
+                doc.setFont(undefined, 'bold');
+                doc.setFontSize(11.5);
+                doc.setTextColor(r, g, b);
+                doc.text(String(sec.title || sec.name || 'Untitled'), x + 12, y + 20);
+
+                // Subsections
+                let rowY = y + 43;
+                doc.setFontSize(10);
+                subs.forEach((sub, sIdx) => {
+                    if (!sub) return;
+                    const label = String(sub.label || sub.name || '');
+                    const val = String(sub.value ?? 0);
+                    doc.setFont(undefined, 'normal');
+                    doc.setTextColor(30, 41, 59);
+                    doc.text(label, x + 12, rowY);
+                    doc.setFont(undefined, 'bold');
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(val, x + colW - 14, rowY, { align: 'right' });
+                    if (sIdx < subs.length - 1) {
+                        doc.setDrawColor(226, 232, 240);
+                        doc.line(x + 10, rowY + 5, x + colW - 10, rowY + 5);
+                    }
+                    rowY += 19;
+                });
+
+                colY[col] += cardH + 14;
+            });
+
+            doc.save(`Pulseboard_${fileStamp}.pdf`);
         }
 
         function exportHearingsPDF() {
             if (!requireSignedIn()) return;
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const now = new Date();
-            doc.setFontSize(18);
-            doc.text('Hearings Status', 32, 36);
-            let y = 65;
-            for (const list of state.hearings) {
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const { date, time, fileStamp } = getPdfTimestamp();
+            const lastUpdated = getLastUpdatedLabel('hearings');
+
+            drawPdfBanner(doc, 'Hearings Status', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+
+            let y = 78;
+            const sorted = [...(Array.isArray(state.hearings) ? state.hearings : [])]
+                .sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
+
+            if (!sorted.length) {
+                doc.setTextColor(100, 116, 139);
                 doc.setFontSize(12);
-                const title = list.type === 'chiefs' ? "Chief's Hearing" : "Safety Director's Hearing";
-                doc.text(`${title} — ${formatDateMMDDYYYY(list.date)} (Case Prep: ${list.prepDate ? formatDateMMDDYYYY(list.prepDate) : 'DATE TBD'})`, 32, y);
-                y += 18;
-                doc.setFontSize(10);
-                for (const c of list.cases) {
-                    doc.text(`[${c.downloads ? 'X' : ' '}] DL  [${c.notifications ? 'X' : ' '}] Notif  [${c.chargeLetter ? 'X' : ' '}] CL   ${c.name}`, 40, y);
-                    y += 18;
-                    doc.setDrawColor(203, 213, 225);
-                    doc.line(40, y, 750, y);
+                doc.text('No upcoming hearings scheduled.', 32, y);
+            } else {
+                for (const list of sorted) {
+                    const cases = Array.isArray(list?.cases) ? list.cases : [];
+                    const title = list.type === 'safety' ? "Safety Director's Hearing" : "Chief's Hearing";
+                    const hDate = formatDateMMDDYYYY(list.date) || 'DATE TBD';
+                    const prep = list.prepDate ? formatDateMMDDYYYY(list.prepDate) : 'DATE TBD';
+
+                    if (y > pageH - 90) {
+                        doc.addPage();
+                        drawPdfBanner(doc, 'Hearings Status (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+                        y = 78;
+                    }
+
+                    // Section header strip
+                    doc.setFillColor(245, 243, 255);
+                    doc.setDrawColor(196, 181, 253);
+                    doc.roundedRect(28, y - 14, pageW - 56, 26, 4, 4, 'FD');
+                    doc.setFont(undefined, 'bold');
+                    doc.setFontSize(12);
+                    doc.setTextColor(76, 29, 149);
+                    doc.text(`${title}  —  ${hDate}   |   Case Prep: ${prep}`, 38, y + 3);
+                    doc.setFontSize(10);
+                    doc.text(`${cases.length} case(s)`, pageW - 42, y + 3, { align: 'right' });
                     y += 22;
-                    if (y > 540) { doc.addPage(); y = 48; }
+
+                    for (const c of cases) {
+                        if (y > pageH - 60) {
+                            doc.addPage();
+                            drawPdfBanner(doc, 'Hearings Status (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+                            y = 78;
+                        }
+                        const name = getHearingCaseName(c) || 'Unnamed';
+                        const dl = Boolean(c?.downloads);
+                        const notif = Boolean(c?.notifications);
+                        const cl = Boolean(c?.chargeLetter);
+                        const done = (dl ? 1 : 0) + (notif ? 1 : 0) + (cl ? 1 : 0);
+                        const notes = String(c?.notes || '').trim();
+
+                        // Status-colored row matching the Hearings Board
+                        if (done === 3) {
+                            doc.setFillColor(236, 253, 245);
+                            doc.setDrawColor(110, 231, 183);
+                        } else if (done > 0) {
+                            doc.setFillColor(255, 251, 235);
+                            doc.setDrawColor(252, 211, 77);
+                        } else {
+                            doc.setFillColor(255, 241, 242);
+                            doc.setDrawColor(253, 164, 175);
+                        }
+                        const rowH = notes ? 38 : 26;
+                        doc.roundedRect(36, y, pageW - 72, rowH, 4, 4, 'FD');
+
+                        doc.setFont(undefined, 'bold');
+                        doc.setFontSize(10.5);
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(name, 46, y + 16);
+
+                        doc.setFont(undefined, 'normal');
+                        doc.setFontSize(9.5);
+                        doc.setTextColor(51, 65, 85);
+                        const statusTxt = `[${dl ? 'X' : ' '}] Downloads   [${notif ? 'X' : ' '}] Notifications   [${cl ? 'X' : ' '}] Charge Letter   (${done}/3)`;
+                        doc.text(statusTxt, pageW - 46, y + 16, { align: 'right' });
+
+                        if (notes) {
+                            doc.setFontSize(9);
+                            doc.setTextColor(71, 85, 105);
+                            doc.text(`Notes: ${notes}`, 46, y + 30);
+                        }
+                        y += rowH + 6;
+                    }
+                    y += 12;
                 }
-                y += 10;
             }
-            const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-            doc.save(`Hearings_Status_${stamp}.pdf`);
+            doc.save(`Hearings_Status_${fileStamp}.pdf`);
         }
 
         function exportDetailsPDF() {
             if (!requireSignedIn()) return;
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-            const now = new Date();
-            doc.setFillColor(15, 23, 42);
-            doc.rect(0, 0, doc.internal.pageSize.getWidth(), 52, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(18);
-            doc.text('Details', 32, 33);
-            doc.setFontSize(10);
-            doc.text(now.toLocaleString(), doc.internal.pageSize.getWidth() - 180, 32);
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const { date, time, fileStamp } = getPdfTimestamp();
+            const lastUpdated = getLastUpdatedLabel('details');
+
+            drawPdfBanner(doc, 'Detail Tracker Report', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
 
             let y = 78;
             doc.setTextColor(15, 23, 42);
-            const sorted = [...state.details].sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+            const sorted = [...(Array.isArray(state.details) ? state.details : [])]
+                .sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
             if (!sorted.length) {
                 doc.setFontSize(11);
                 doc.text('No detail assignments currently tracked.', 32, y);
@@ -1920,28 +2172,38 @@ function resetMainBoardToZero() {
                     const { elapsed, remaining, endDateFormatted } = getDetailMetrics(item.startDate);
                     const remText = remaining >= 0 ? `${remaining} days left` : `${Math.abs(remaining)} days over`;
                     const typeLabel = item.assignmentType === 'permanent' ? 'Permanent Assignment' : 'Temporary Detail';
+                    const cardH = item.notes ? 64 : 48;
+
+                    if (y + cardH > pageH - 32) {
+                        doc.addPage();
+                        drawPdfBanner(doc, 'Detail Tracker Report (cont.)', `Generated ${date} at ${time}   |   Last Updated: ${lastUpdated}`, pageW);
+                        y = 78;
+                    }
+
+                    doc.setFillColor(248, 250, 252);
+                    doc.setDrawColor(203, 213, 225);
+                    doc.roundedRect(28, y, pageW - 56, cardH, 5, 5, 'FD');
+                    doc.setFillColor(13, 148, 136);
+                    doc.rect(28, y, 5, cardH, 'F');
+
                     doc.setFontSize(11);
                     doc.setFont(undefined, 'bold');
-                    doc.text(`${item.name}  —  ${typeLabel} (Day ${Math.max(0, elapsed)})`, 32, y);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(`${item.name || 'Unnamed'}  —  ${typeLabel} (Day ${Math.max(0, elapsed)})`, 42, y + 17);
+                    doc.setTextColor(remaining >= 0 ? 13 : 225, remaining >= 0 ? 148 : 29, remaining >= 0 ? 136 : 72);
+                    doc.text(`120th Day: ${endDateFormatted} (${remText})`, pageW - 40, y + 17, { align: 'right' });
+
                     doc.setFont(undefined, 'normal');
-                    y += 15;
                     doc.setFontSize(9.5);
-                    doc.text(`Start: ${formatDateMMDDYYYY(item.startDate)}   |   DN #: ${item.dnNumber || '—'}   |   From: ${item.currentAssignment || '—'}   |   Detail: ${item.detailAssignment || '—'}`, 40, y);
-                    y += 14;
-                    doc.text(`120th Day: ${endDateFormatted} (${remText})`, 40, y);
+                    doc.setTextColor(51, 65, 85);
+                    doc.text(`Start: ${formatDateMMDDYYYY(item.startDate) || '—'}   |   DN #: ${item.dnNumber || '—'}   |   From: ${item.currentAssignment || '—'}   |   Detail: ${item.detailAssignment || '—'}`, 42, y + 34);
                     if (item.notes) {
-                        y += 14;
-                        doc.text(`Notes: ${item.notes}`, 40, y);
+                        doc.text(`Notes: ${item.notes}`, 42, y + 50);
                     }
-                    y += 12;
-                    doc.setDrawColor(203, 213, 225);
-                    doc.line(32, y, 760, y);
-                    y += 18;
-                    if (y > 540) { doc.addPage(); y = 48; }
+                    y += cardH + 10;
                 }
             }
-            const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-            doc.save(`Detail Report_${stamp}.pdf`);
+            doc.save(`Detail_Report_${fileStamp}.pdf`);
         }
 
         function copyDakboardLink(view) {
