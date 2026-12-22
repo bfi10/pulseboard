@@ -1510,6 +1510,94 @@
             }[s]));
         }
 
+        // Drag-and-drop reordering for Main Board subsections and sections
+        let dragState = { type: null, secId: null, subId: null };
+
+        window.handleSubDragStart = (e, secId, subId) => {
+            if (!isUnlocked || currentRole === 'viewer') return;
+            e.stopPropagation();
+            dragState = { type: 'sub', secId, subId };
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', subId);
+            e.currentTarget.classList.add('opacity-50');
+        };
+
+        window.handleSubDragOver = (e, secId, subId) => {
+            if (dragState.type !== 'sub' || dragState.subId === subId) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSubDragLeave = (e) => {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSubDrop = (e, targetSecId, targetSubId) => {
+            if (dragState.type !== 'sub') return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+            if (!isUnlocked || currentRole === 'viewer') return;
+
+            const srcSec = state.sections.find(s => s.id === dragState.secId);
+            const dstSec = state.sections.find(s => s.id === targetSecId);
+            if (!srcSec || !dstSec) return;
+
+            const fromIdx = srcSec.subsections.findIndex(x => x.id === dragState.subId);
+            const toIdx = dstSec.subsections.findIndex(x => x.id === targetSubId);
+            if (fromIdx === -1 || toIdx === -1) return;
+            if (srcSec.id === dstSec.id && fromIdx === toIdx) return;
+
+            const [moved] = srcSec.subsections.splice(fromIdx, 1);
+            dstSec.subsections.splice(toIdx, 0, moved);
+            logAudit(`Reordered subsection "${moved.name}"`, `${srcSec.name} → ${dstSec.name}`);
+            dragState = { type: null, secId: null, subId: null };
+            persistState('Order saved');
+        };
+
+        window.handleSectionDragStart = (e, secId) => {
+            if (!isUnlocked || currentRole !== 'admin') return;
+            dragState = { type: 'section', secId, subId: null };
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', secId);
+            e.currentTarget.classList.add('opacity-50');
+        };
+
+        window.handleSectionDragOver = (e, secId) => {
+            if (dragState.type !== 'section' || dragState.secId === secId) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSectionDragLeave = (e) => {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+        };
+
+        window.handleSectionDrop = (e, targetSecId) => {
+            if (dragState.type !== 'section') return;
+            e.preventDefault();
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-500');
+            if (!isUnlocked || currentRole !== 'admin') return;
+
+            const fromIdx = state.sections.findIndex(s => s.id === dragState.secId);
+            const toIdx = state.sections.findIndex(s => s.id === targetSecId);
+            if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+
+            const [moved] = state.sections.splice(fromIdx, 1);
+            state.sections.splice(toIdx, 0, moved);
+            logAudit(`Reordered section "${moved.name}"`);
+            dragState = { type: null, secId: null, subId: null };
+            persistState('Section order saved');
+        };
+
+        window.handleDragEnd = (e) => {
+            e.currentTarget.classList.remove('opacity-50', 'ring-2', 'ring-indigo-500');
+            dragState = { type: null, secId: null, subId: null };
+        };
+
         // Global handlers
         function requireCanEditNumbers() {
             if (!isUnlocked || currentRole === 'viewer') {
