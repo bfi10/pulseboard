@@ -711,28 +711,65 @@
                 else counts.otherSafety++;
             });
 
+            // Reuse existing Patrol Officers / Radio categories so no duplicate sections are created
+            const findOrCreateCategory = (preferredNames, fallbackName, fallbackColor) => {
+                let sec = state.sections.find(s => preferredNames.includes((s.name || '').toLowerCase()));
+                if (!sec) {
+                    sec = {
+                        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                        name: fallbackName,
+                        color: fallbackColor,
+                        subsections: []
+                    };
+                    state.sections.push(sec);
+                }
+                if (!Array.isArray(sec.subsections)) sec.subsections = [];
+                return sec;
+            };
+
+            const ensureSubInSection = (sec, subName, subColor) => {
+                let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
+                if (!sub) {
+                    sub = {
+                        id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        name: subName,
+                        value: 0,
+                        color: subColor,
+                        links: []
+                    };
+                    sec.subsections.push(sub);
+                }
+                return sub;
+            };
+
             if (counts.patrolChief > 0) {
-                const sub = ensureStatSubsection('Patrol Officer Stats', 'blue', "Chief's Hearing", 'indigo');
+                const sec = findOrCreateCategory(['patrol officers', 'patrol officer stats'], 'Patrol Officers', 'blue');
+                const sub = ensureSubInSection(sec, "Chief's Hearing", 'indigo');
                 applyDeltaWithLinks(sub.id, counts.patrolChief);
             }
             if (counts.patrolSafety > 0) {
-                const sub = ensureStatSubsection('Patrol Officer Stats', 'blue', "Safety Director's Hearing", 'cyan');
+                const sec = findOrCreateCategory(['patrol officers', 'patrol officer stats'], 'Patrol Officers', 'blue');
+                const sub = ensureSubInSection(sec, "Safety Director's Hearing", 'cyan');
                 applyDeltaWithLinks(sub.id, counts.patrolSafety);
             }
             if (counts.dispChief > 0) {
-                const sub = ensureStatSubsection('Dispatcher Stats', 'purple', "Chief's Hearing", 'indigo');
+                const sec = findOrCreateCategory(['radio', 'dispatcher stats'], 'Radio', 'amber');
+                const sub = ensureSubInSection(sec, "Chief's Hearing", 'indigo');
                 applyDeltaWithLinks(sub.id, counts.dispChief);
             }
             if (counts.dispSafety > 0) {
-                const sub = ensureStatSubsection('Dispatcher Stats', 'purple', "Safety Director's Hearing", 'cyan');
+                const sec = findOrCreateCategory(['radio', 'dispatcher stats'], 'Radio', 'amber');
+                const sub = ensureSubInSection(sec, "Safety Director's Hearing", 'cyan');
                 applyDeltaWithLinks(sub.id, counts.dispSafety);
             }
             if (counts.otherChief > 0) {
-                const sub = ensureStatSubsection('Other', 'slate', "Chief's Hearing", 'indigo');
+                const sec = findOrCreateCategory(['other'], 'Other', 'slate');
+                const sub = ensureSubInSection(sec, "Chief's Hearing", 'indigo');
                 applyDeltaWithLinks(sub.id, counts.otherChief);
             }
             if (counts.otherSafety > 0) {
-                const sub = ensureStatSubsection('Other', 'slate', "Safety Director's Hearing", 'cyan');
+                const sec = findOrCreateCategory(['other'], 'Other', 'slate');
+                const sub = ensureSubInSection(sec, "Safety Director's Hearing", 'cyan');
                 applyDeltaWithLinks(sub.id, counts.otherSafety);
             }
 
