@@ -1143,6 +1143,162 @@
             }
         }
 
+        function renderMainBoard() {
+            const grid = document.getElementById('sectionsGrid');
+            const emptyState = document.getElementById('emptyState');
+            if (!grid) return;
+
+            const sections = Array.isArray(state.sections) ? state.sections : [];
+            if (!sections.length) {
+                grid.innerHTML = '';
+                if (emptyState && currentView === 'main') emptyState.classList.remove('hidden');
+                return;
+            }
+            if (emptyState) emptyState.classList.add('hidden');
+
+            const isEditable = currentRole !== 'locked' && !isDakboardMode;
+            grid.innerHTML = sections.map(sec => {
+                const subs = Array.isArray(sec.subs) ? sec.subs : [];
+                return `
+                    <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
+                        class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
+                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${isEditable ? `<i data-lucide="grip-vertical" class="w-4 h-4 text-slate-400 shrink-0"></i>` : ''}
+                                <h2 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(sec.title || sec.name || 'Section')}</h2>
+                            </div>
+                        </div>
+                        <div class="p-4 space-y-2.5">
+                            ${subs.length ? subs.map(sub => {
+                                const val = Number(sub.value) || 0;
+                                const isPendingRow = String(sub.label || sub.name || '').toLowerCase().includes('pending');
+                                return `
+                                    <div ${isEditable ? `draggable="true" ondragstart="handleSubDragStart(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragover="handleSubDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSubDrop(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragend="handleDragEnd(event)"` : ''}
+                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            ${isEditable ? `<i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>` : ''}
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-semibold truncate">
+                                                    ${escapeHtml(sub.label || sub.name || '')}
+                                                    ${isPendingRow ? `<span class="edit-only ml-1.5 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 text-[9px] font-bold uppercase align-middle">Auto</span>` : ''}
+                                                </div>
+                                                ${formatRecentUpdate(sub)}
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            ${isEditable && !isPendingRow ? `
+                                                <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${Math.max(0, val - 1)})"
+                                                    class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-sm font-bold flex items-center justify-center transition">−</button>
+                                            ` : ''}
+                                            <input type="number" min="0" value="${val}" ${isEditable && !isPendingRow ? '' : 'readonly disabled'}
+                                                onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
+                                                class="w-16 text-right text-xl font-extrabold bg-transparent rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isEditable && !isPendingRow ? 'cursor-text' : 'opacity-90'}" />
+                                            ${isEditable && !isPendingRow ? `
+                                                <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${val + 1})"
+                                                    class="w-7 h-7 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-sm font-bold flex items-center justify-center transition">+</button>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('') : `<div class="text-xs text-slate-400 italic">No subsections yet.</div>`}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        // ===== DRAG & DROP REORDERING (MAIN BOARD) =====
+        function handleSectionDragStart(e, sectionId) {
+            if (currentRole === 'locked' || isDakboardMode) return;
+            dragState = { type: 'section', sectionId };
+            e.dataTransfer.effectAllowed = 'move';
+            e.currentTarget.classList.add('dragging');
+        }
+
+        function handleSubDragStart(e, sectionId, subId) {
+            if (currentRole === 'locked' || isDakboardMode) return;
+            e.stopPropagation();
+            dragState = { type: 'sub', sectionId, subId };
+            e.dataTransfer.effectAllowed = 'move';
+            e.currentTarget.classList.add('dragging');
+        }
+
+        function handleSectionDragOver(e) {
+            if (!dragState || dragState.type !== 'section') return;
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleSubDragOver(e) {
+            if (!dragState || dragState.type !== 'sub') return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDragEnd(e) {
+            dragState = null;
+            document.querySelectorAll('.dragging, .drag-over').forEach(el => {
+                el.classList.remove('dragging', 'drag-over');
+            });
+        }
+
+        function handleSectionDrop(e, targetSectionId) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            if (!dragState || dragState.type !== 'section' || dragState.sectionId === targetSectionId) return;
+            const list = state.sections || [];
+            const fromIdx = list.findIndex(s => s && String(s.id) === String(dragState.sectionId));
+            const toIdx = list.findIndex(s => s && String(s.id) === String(targetSectionId));
+            if (fromIdx === -1 || toIdx === -1) return;
+            const [moved] = list.splice(fromIdx, 1);
+            list.splice(toIdx, 0, moved);
+            logAudit('Reordered sections', `${moved.title}`);
+            persistState();
+            render();
+        }
+
+        function handleSubDrop(e, targetSectionId, targetSubId) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('drag-over');
+            if (!dragState || dragState.type !== 'sub') return;
+            if (dragState.sectionId === targetSectionId && dragState.subId === targetSubId) return;
+
+            const fromSec = (state.sections || []).find(s => s && String(s.id) === String(dragState.sectionId));
+            const toSec = (state.sections || []).find(s => s && String(s.id) === String(targetSectionId));
+            if (!fromSec || !toSec || !Array.isArray(fromSec.subs) || !Array.isArray(toSec.subs)) return;
+
+            const fromIdx = fromSec.subs.findIndex(x => x && String(x.id) === String(dragState.subId));
+            const toIdx = toSec.subs.findIndex(x => x && String(x.id) === String(targetSubId));
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            const [moved] = fromSec.subs.splice(fromIdx, 1);
+            toSec.subs.splice(toIdx, 0, moved);
+            logAudit('Reordered subsections', `${moved.label}`);
+            persistState();
+            render();
+        }
+
+        function updateSubValue(sectionId, subId, rawValue) {
+            if (!requireSignedIn()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            const nextVal = Math.max(0, parseInt(rawValue, 10) || 0);
+            sub.value = nextVal;
+            sub.lastUpdatedBy = currentUser;
+            sub.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated ${sec.title} • ${sub.label}`, `Set to ${nextVal}`);
+            persistState();
+            render();
+        }
+
         function renderHearings() {
             const container = document.getElementById('hearingsDynamicList');
             if (!container) return;
@@ -1157,83 +1313,309 @@
                 const isSafety = normalizeHearingType(list.type) === 'safety';
                 const title = isSafety ? "Safety Director's Hearing" : "Chief's Hearing";
                 const cases = Array.isArray(list.cases) ? list.cases : [];
+                const listNotes = list.notes || list.note || list.info || list.details || '';
+                const prepDate = list.prepDate || list.casePrepDate || '';
                 return `
                     <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
                         <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
                             <div>
                                 <h3 class="text-base font-extrabold tracking-tight">${escapeHtml(title)}</h3>
-                                <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(formatDateMMDDYYYY(list.date) || 'Date TBD')}${list.prepDate ? ` • Prep: ${escapeHtml(formatDateMMDDYYYY(list.prepDate))}` : ''}</div>
+                                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                    <span>${escapeHtml(formatDateMMDDYYYY(list.date) || 'Date TBD')}${prepDate ? ` • Prep: ${escapeHtml(formatDateMMDDYYYY(prepDate))}` : ''}</span>
+                                    ${(currentRole !== 'locked' && !isDakboardMode) ? `
+                                        <button type="button" onclick="editHearingPrepDate('${escapeHtml(list.id)}')"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition"
+                                            title="${prepDate ? 'Modify Case Prep Date' : 'Add Case Prep Date'}">
+                                            <i data-lucide="calendar" class="w-3 h-3"></i>
+                                            ${prepDate ? 'Edit Prep Date' : 'Add Prep Date'}
+                                        </button>
+                                    ` : ''}
+                                </div>
+                                ${listNotes ? `<div class="text-xs text-slate-600 dark:text-slate-300 mt-1 italic">${escapeHtml(listNotes)}</div>` : ''}
                             </div>
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isSafety ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300'}">${cases.length}</span>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${isSafety ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300'}">${cases.length}</span>
                         </div>
                         <div class="p-4 space-y-2.5">
-                            ${cases.length ? cases.map((c, idx) => `
-                                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                                    <span class="text-sm font-semibold">${idx + 1}. ${escapeHtml(getHearingCaseName(c))}</span>
-                                </div>
-                            `).join('') : `<div class="text-xs text-slate-400 italic">No cases listed.</div>`}
+                            ${cases.length ? cases
+                                .map((c, origIdx) => {
+                                    const fullName = getHearingCaseName(c).trim();
+                                    // Strip any leading list number like "1. " while keeping full info (NAME, NAME PO #XXXX (xxxx))
+                                    const displayName = fullName.replace(/^\d+[\.\)]\s*/, '').trim();
+                                    const isCCS = /\(CCS\)/i.test(displayName);
+                                    const sortKey = (displayName.includes(',')
+                                        ? displayName.split(',')[0].trim()
+                                        : (displayName.split(/\s+/)[0] || displayName).trim());
+                                    return { c, origIdx, displayName, isCCS, sortKey };
+                                })
+                                .sort((a, b) => {
+                                    // Non-CCS first, (CCS) alphabetically at the bottom
+                                    if (a.isCCS !== b.isCCS) return a.isCCS ? 1 : -1;
+                                    return a.sortKey.localeCompare(b.sortKey, undefined, { sensitivity: 'base' });
+                                })
+                                .map(({ c, origIdx, displayName, isCCS }) => {
+                                const caseObj = (c && typeof c === 'object') ? c : {};
+                                const note = caseObj.notes || caseObj.note || caseObj.info || caseObj.details || caseObj.comment || caseObj.description || '';
+                                const isEditable = currentRole !== 'locked' && !isDakboardMode;
+                                const isDownloads = Boolean(caseObj.downloadsCompleted || caseObj.downloads || caseObj.packetReady || caseObj.packet);
+                                const isNotified = Boolean(caseObj.notificationsMade || caseObj.notified);
+                                const isChargeLetter = Boolean(caseObj.chargeLetterReceived || caseObj.chargeLetter);
+                                const completedCount = (isDownloads ? 1 : 0) + (isNotified ? 1 : 0) + (isChargeLetter ? 1 : 0);
+                                const statusCardClass = completedCount === 3
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700/70'
+                                    : (completedCount > 0
+                                        ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-300 dark:border-amber-700/70'
+                                        : 'bg-rose-50 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700/70');
+                                const statusBadgeClass = completedCount === 3
+                                    ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200'
+                                    : (completedCount > 0
+                                        ? 'bg-amber-200 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200'
+                                        : 'bg-rose-200 text-rose-900 dark:bg-rose-900/60 dark:text-rose-200');
+                                const badges = [];
+                                if (caseObj.continued) badges.push(`<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[10px] font-bold">Continued</span>`);
+                                if (caseObj.completed || caseObj.done) badges.push(`<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-[10px] font-bold">Completed</span>`);
+                                if (caseObj.status) badges.push(`<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 text-[10px] font-bold">${escapeHtml(caseObj.status)}</span>`);
+                                return `
+                                    <div class="p-3 rounded-2xl border transition-colors space-y-2.5 ${statusCardClass}">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="text-sm font-bold inline-flex items-center gap-2">
+                                                ${isCCS ? `<span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0" title="CCS"></span>` : ''}
+                                                <span>${escapeHtml(displayName)}</span>
+                                            </span>
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                ${badges.join('')}
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusBadgeClass}">${completedCount}/3</span>
+                                                ${isEditable ? `
+                                                    <button type="button" onclick="openDeleteHearingModal('${escapeHtml(list.id)}', '${escapeHtml(caseObj.id || String(origIdx))}', ${origIdx})"
+                                                        class="p-1 rounded-lg text-rose-600 hover:bg-rose-200/70 dark:text-rose-400 dark:hover:bg-rose-900/50 transition"
+                                                        title="Delete hearing case (requires reason; does not count toward Main Board)">
+                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                            <label class="inline-flex items-center gap-1.5 ${isEditable ? 'cursor-pointer' : 'opacity-85'}">
+                                                <input type="checkbox" ${isDownloads ? 'checked' : ''} ${isEditable ? '' : 'disabled'}
+                                                    onchange="toggleHearingFlag('${escapeHtml(list.id)}', ${origIdx}, 'downloadsCompleted', this.checked)"
+                                                    class="w-4 h-4 rounded accent-emerald-600" />
+                                                <span>Downloads Completed</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-1.5 ${isEditable ? 'cursor-pointer' : 'opacity-85'}">
+                                                <input type="checkbox" ${isNotified ? 'checked' : ''} ${isEditable ? '' : 'disabled'}
+                                                    onchange="toggleHearingFlag('${escapeHtml(list.id)}', ${origIdx}, 'notificationsMade', this.checked)"
+                                                    class="w-4 h-4 rounded accent-sky-600" />
+                                                <span>Notifications Made</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-1.5 ${isEditable ? 'cursor-pointer' : 'opacity-85'}">
+                                                <input type="checkbox" ${isChargeLetter ? 'checked' : ''} ${isEditable ? '' : 'disabled'}
+                                                    onchange="toggleHearingFlag('${escapeHtml(list.id)}', ${origIdx}, 'chargeLetterReceived', this.checked)"
+                                                    class="w-4 h-4 rounded accent-violet-600" />
+                                                <span>Charge Letter Received</span>
+                                            </label>
+                                        </div>
+                                        ${isEditable
+                                            ? `<input type="text" value="${escapeHtml(note)}" placeholder="Add notes..."
+                                                onchange="updateHearingNote('${escapeHtml(list.id)}', ${origIdx}, this.value)"
+                                                class="w-full px-3 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-slate-300/70 dark:border-slate-700 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-violet-500" />`
+                                            : (note ? `<div class="text-xs text-slate-700 dark:text-slate-200 pl-3 border-l-2 border-current/40 whitespace-pre-wrap">${escapeHtml(note)}</div>` : '')}
+                                    </div>
+                                `;
+                            }).join('') : `<div class="text-xs text-slate-400 italic">No cases listed.</div>`}
                         </div>
                     </section>
                 `;
             }).join('');
         }
 
-        function getLastUpdatedLabel(scope) {
-            const now = new Date();
-            const d = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`;
-            const t = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            return `${d} ${t}`;
+        function toggleHearingFlag(listId, caseIdx, field, checked) {
+            if (!requireSignedIn()) return;
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list || !Array.isArray(list.cases) || !list.cases[caseIdx]) return;
+            if (typeof list.cases[caseIdx] === 'string') {
+                list.cases[caseIdx] = { name: list.cases[caseIdx] };
+            }
+            const c = list.cases[caseIdx];
+            c[field] = Boolean(checked);
+            if (field === 'downloadsCompleted') {
+                c.downloads = Boolean(checked);
+                c.packetReady = Boolean(checked);
+                c.packet = Boolean(checked);
+            }
+            if (field === 'notificationsMade') {
+                c.notified = Boolean(checked);
+            }
+            if (field === 'chargeLetterReceived') {
+                c.chargeLetter = Boolean(checked);
+            }
+            c.lastUpdatedBy = currentUser;
+            c.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated hearing checkbox`, `${getHearingCaseName(c)} • ${field}: ${checked ? 'Yes' : 'No'}`);
+            persistState();
+            render();
         }
 
-        function renderMainBoard() {
-            const grid = document.getElementById('sectionsGrid');
-            const emptyState = document.getElementById('emptyState');
-            if (!grid) return;
+        function updateHearingNote(listId, caseIdx, value) {
+            if (!requireSignedIn()) return;
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list || !Array.isArray(list.cases) || !list.cases[caseIdx]) return;
+            if (typeof list.cases[caseIdx] === 'string') {
+                list.cases[caseIdx] = { name: list.cases[caseIdx] };
+            }
+            const c = list.cases[caseIdx];
+            c.notes = String(value || '');
+            c.lastUpdatedBy = currentUser;
+            c.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated hearing note`, getHearingCaseName(c));
+            persistState();
+        }
 
-            const sections = Array.isArray(state.sections) ? state.sections : [];
-            if (!sections.length) {
-                grid.innerHTML = '';
-                if (emptyState && currentView === 'main') emptyState.classList.remove('hidden');
+        function editHearingPrepDate(listId) {
+            if (!requireSignedIn()) return;
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list) return;
+            const currentPrep = list.prepDate || list.casePrepDate || '';
+            openPrompt('Case Prep Date', currentPrep, 'date', (newDate) => {
+                const cleaned = String(newDate || '').trim();
+                list.prepDate = cleaned;
+                if ('casePrepDate' in list) list.casePrepDate = cleaned;
+                list.lastUpdatedBy = currentUser;
+                list.lastUpdatedAt = new Date().toISOString();
+                logAudit(
+                    cleaned ? 'Updated Case Prep Date' : 'Cleared Case Prep Date',
+                    `${normalizeHearingType(list.type) === 'safety' ? "Safety Director's" : "Chief's"} (${list.date || 'No date'}) → ${cleaned ? formatDateMMDDYYYY(cleaned) : 'None'}`
+                );
+                persistState();
+                render();
+                showToast(cleaned ? `Case Prep Date set to ${formatDateMMDDYYYY(cleaned)}` : 'Case Prep Date cleared');
+            });
+        }
+
+        function addHearingList() {
+            if (!requireAdmin()) return;
+            const typeEl = document.getElementById('hearingTypeSelect');
+            const dateEl = document.getElementById('hearingDateInput');
+            const prepEl = document.getElementById('hearingPrepDateInput');
+            const bulkEl = document.getElementById('hearingBulkInput');
+
+            const type = typeEl ? typeEl.value : 'chiefs';
+            const date = dateEl ? dateEl.value : '';
+            const prepDate = prepEl ? prepEl.value : '';
+            const rawText = bulkEl ? bulkEl.value : '';
+
+            if (!date) {
+                showToast('Please select a hearing date');
                 return;
             }
-            if (emptyState) emptyState.classList.add('hidden');
 
-            const isEditable = currentRole !== 'locked';
-            grid.innerHTML = sections.map(sec => {
-                const subs = Array.isArray(sec.subs) ? sec.subs : [];
-                return `
-                    <section class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible">
-                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
-                            <h2 class="text-base font-extrabold tracking-tight">${escapeHtml(sec.title || sec.name || 'Section')}</h2>
-                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-bold">${subs.length}</span>
-                        </div>
-                        <div class="p-4 space-y-2.5">
-                            ${subs.map(sub => `
-                                <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <div class="text-sm font-semibold leading-snug">${escapeHtml(sub.label || sub.name || '')}</div>
-                                        ${formatRecentUpdate(sub)}
-                                    </div>
-                                    <input type="number" value="${Number(sub.value) || 0}" ${isEditable ? '' : 'readonly'}
-                                        onchange="updateSubValue('${escapeHtml(sec.id)}','${escapeHtml(sub.id)}',this.value)"
-                                        class="w-16 text-right font-extrabold text-xl bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg tabular-nums shrink-0" />
-                                </div>
-                            `).join('')}
-                        </div>
-                    </section>
-                `;
-            }).join('');
+            const lines = rawText
+                .split('\n')
+                .map(l => l.trim().replace(/^\d+[\.\)]\s*/, '').trim())
+                .filter(Boolean);
+
+            if (!lines.length) {
+                showToast('Please enter at least one name');
+                return;
+            }
+
+            if (!Array.isArray(state.hearings)) state.hearings = [];
+
+            const newCases = lines.map((name, i) => ({
+                id: `case_${Date.now()}_${i}`,
+                name,
+                downloadsCompleted: false,
+                notificationsMade: false,
+                chargeLetterReceived: false,
+                notes: '',
+                lastUpdatedBy: currentUser,
+                lastUpdatedAt: new Date().toISOString()
+            }));
+
+            const existing = state.hearings.find(
+                l => l && normalizeHearingType(l.type) === normalizeHearingType(type) && String(l.date) === String(date)
+            );
+
+            if (existing) {
+                if (!Array.isArray(existing.cases)) existing.cases = [];
+                existing.cases.push(...newCases);
+                if (prepDate) existing.prepDate = prepDate;
+            } else {
+                state.hearings.push({
+                    id: `hr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    type: normalizeHearingType(type),
+                    date,
+                    prepDate: prepDate || '',
+                    cases: newCases
+                });
+            }
+
+            if (bulkEl) bulkEl.value = '';
+            if (prepEl) prepEl.value = '';
+            logAudit(`Added ${newCases.length} hearing case(s)`, `${type === 'safety' ? "Safety Director's" : "Chief's"} • ${date}`);
+            persistState();
+            render();
+            showToast(`Added ${newCases.length} case(s) to Hearing List`);
         }
 
-        function updateSubValue(secId, subId, rawVal) {
+        function openDeleteHearingModal(listId, caseId, origIdx) {
             if (!requireSignedIn()) return;
-            const sec = (state.sections || []).find(s => s.id === secId);
-            const sub = sec && (sec.subs || []).find(x => x.id === subId);
-            if (!sub) return;
-            sub.value = Math.max(0, parseInt(rawVal, 10) || 0);
-            sub.lastUpdatedBy = currentUser;
-            sub.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Updated "${sub.label}"`, `Set to ${sub.value}`);
+            document.getElementById('deleteHearingListId').value = listId;
+            document.getElementById('deleteHearingCaseId').value = caseId || String(origIdx);
+            document.getElementById('deleteHearingReason').value = '';
+            document.getElementById('deleteHearingModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('deleteHearingReason')?.focus(), 50);
+        }
+
+        function confirmDeleteHearing(e) {
+            e.preventDefault();
+            if (!requireSignedIn()) return;
+            const listId = document.getElementById('deleteHearingListId').value;
+            const caseId = document.getElementById('deleteHearingCaseId').value;
+            const reason = (document.getElementById('deleteHearingReason').value || '').trim();
+            if (!reason) {
+                showToast('Please enter a deletion reason');
+                return;
+            }
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list || !Array.isArray(list.cases)) {
+                closeModal('deleteHearingModal');
+                return;
+            }
+            let idx = list.cases.findIndex(c => c && typeof c === 'object' && String(c.id) === String(caseId));
+            if (idx === -1 && /^\d+$/.test(caseId)) {
+                idx = parseInt(caseId, 10);
+            }
+            if (idx < 0 || idx >= list.cases.length) {
+                closeModal('deleteHearingModal');
+                return;
+            }
+            const [removed] = list.cases.splice(idx, 1);
+            const removedName = getHearingCaseName(removed) || 'Unknown case';
+
+            // If no cases remain in this list, remove the empty list card
+            if (list.cases.length === 0) {
+                state.hearings = state.hearings.filter(l => l && String(l.id) !== String(listId));
+            }
+
+            // Manually deleted items are NOT tallied to the Main Board; log only
+            logAudit(`Manually deleted hearing case: ${removedName}`, `Reason: ${reason} (${list.date || 'No date'})`);
+            closeModal('deleteHearingModal');
+            persistState();
+            render();
+            showToast('Hearing case deleted and logged');
+        }
+
+        function toggleHearingFlag(listId, caseIdx, field, checked) {
+            if (!requireSignedIn()) return;
+            const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
+            if (!list || !Array.isArray(list.cases) || !list.cases[caseIdx]) return;
+            if (typeof list.cases[caseIdx] === 'string') {
+                list.cases[caseIdx] = { name: list.cases[caseIdx] };
+            }
+            list.cases[caseIdx][field] = Boolean(checked);
+            if (field === 'packetReady') list.cases[caseIdx].packet = Boolean(checked);
+            list.cases[caseIdx].lastUpdatedBy = currentUser;
+            list.cases[caseIdx].lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated hearing checkbox`, `${getHearingCaseName(list.cases[caseIdx])} • ${field}: ${checked ? 'Yes' : 'No'}`);
             persistState();
             render();
         }
@@ -1319,16 +1701,61 @@
 
                 setSyncStatus('syncing');
 
-                // Authenticate anonymously against pulseboard-e688e (do not use preview's __initial_auth_token)
-                await signInAnonymously(auth);
-
-                if (!auth.currentUser) {
-                    setSyncStatus('offline');
-                    return;
-                }
-
                 // Point directly to the live GitHub document path
                 const stateDocRef = doc(db, 'pulseboard', 'main_state');
+
+                // Attempt anonymous auth without blocking DAKboard read-only display
+                try {
+                    await signInAnonymously(auth);
+                } catch (authErr) {
+                    console.warn('Anonymous auth skipped (iframe/restricted context):', authErr);
+                }
+
+                // Helper to convert Firestore REST value format to plain JS
+                function parseFirestoreValue(v) {
+                    if (!v || typeof v !== 'object') return null;
+                    if ('stringValue' in v) return v.stringValue;
+                    if ('integerValue' in v) return Number(v.integerValue);
+                    if ('doubleValue' in v) return Number(v.doubleValue);
+                    if ('booleanValue' in v) return Boolean(v.booleanValue);
+                    if ('nullValue' in v) return null;
+                    if ('arrayValue' in v) return (v.arrayValue.values || []).map(parseFirestoreValue);
+                    if ('mapValue' in v) {
+                        const obj = {};
+                        const fields = v.mapValue.fields || {};
+                        for (const k of Object.keys(fields)) {
+                            obj[k] = parseFirestoreValue(fields[k]);
+                        }
+                        return obj;
+                    }
+                    return null;
+                }
+
+                // REST fallback for DAKboard iframes that block Firebase WebSockets/Auth
+                async function fetchLiveRestState() {
+                    try {
+                        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/pulseboard/main_state?key=${firebaseConfig.apiKey}`);
+                        if (!res.ok) return false;
+                        const data = await res.json();
+                        const fields = data && data.fields;
+                        if (!fields) return false;
+                        const remote = {};
+                        for (const k of Object.keys(fields)) {
+                            remote[k] = parseFirestoreValue(fields[k]);
+                        }
+                        if (Array.isArray(remote.users) && remote.users.length) window.state.users = remote.users;
+                        if (Array.isArray(remote.sections)) window.state.sections = remote.sections;
+                        if (Array.isArray(remote.hearings)) window.state.hearings = remote.hearings;
+                        if (Array.isArray(remote.details)) window.state.details = remote.details;
+                        if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
+                        setSyncStatus('online');
+                        applyCurrentView();
+                        return true;
+                    } catch (restErr) {
+                        console.warn('REST fallback failed:', restErr);
+                        return false;
+                    }
+                }
 
                 // Expose save function for main script
                 window._saveStateFn = async (nextState) => {
@@ -1351,7 +1778,7 @@
                     }
                 };
 
-                // Realtime listener with error callback
+                // Realtime listener with error callback & REST fallback
                 onSnapshot(
                     stateDocRef,
                     async (snapshot) => {
@@ -1372,13 +1799,20 @@
                                 text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state. Check Firebase Console → Firestore Database → Data for the exact collection/document path.`;
                                 banner.classList.remove('hidden');
                             }
-                            window._saveStateFn(window.state);
+                            if (auth.currentUser) window._saveStateFn(window.state);
                         }
                         setSyncStatus('online');
                         applyCurrentView();
                     },
-                    (err) => {
+                    async (err) => {
                         console.error('Firestore listener error:', err);
+                        if (isDakboardMode) {
+                            const ok = await fetchLiveRestState();
+                            if (ok) {
+                                setInterval(fetchLiveRestState, 30000);
+                                return;
+                            }
+                        }
                         setSyncStatus('offline');
                         const banner = document.getElementById('firestoreStatusBanner');
                         const text = document.getElementById('firestoreStatusText');
@@ -1388,6 +1822,11 @@
                         }
                     }
                 );
+
+                // In DAKboard mode, also kick off an immediate REST fetch so data shows right away
+                if (isDakboardMode) {
+                    fetchLiveRestState();
+                }
             } catch (err) {
                 console.error('Firebase init error:', err);
                 setSyncStatus('offline');
