@@ -276,8 +276,8 @@
                 </div>
             </div>
 
-            <!-- Dynamic Scheduled Hearings Display -->
-            <div id="hearingsDynamicList" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+            <!-- Dynamic Hearing Cards -->
+            <div id="hearingsDynamicList" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
         </div>
 
         <!-- 3. DETAIL TRACKER VIEW -->
@@ -298,6 +298,48 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Add Detail Form (Admin Only) -->
+            <form onsubmit="addDetailItem(event)" class="admin-only rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Name</label>
+                        <input id="detailNameInput" type="text" placeholder="e.g., Doe, John #1234" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Start Date</label>
+                        <input id="detailStartDateInput" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Assignment Type</label>
+                        <select id="detailTypeSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="temporary">Temporary Detail</option>
+                            <option value="permanent">Permanent Assignment</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">DN Number</label>
+                        <input id="detailDnInput" type="text" placeholder="e.g., DN-2026-042" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">From (Current Assignment)</label>
+                        <input id="detailFromInput" type="text" placeholder="e.g., 2nd District" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Detail Assignment</label>
+                        <input id="detailToInput" type="text" placeholder="e.g., Homicide Unit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Notes (Optional)</label>
+                    <input id="detailNotesInput" type="text" placeholder="Any extra details..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Detail Entry
+                    </button>
+                </div>
+            </form>
 
             <!-- Dynamic Detail Cards -->
             <div id="detailsDynamicList" class="grid grid-cols-1 gap-4"></div>
@@ -746,10 +788,10 @@
             const label = document.getElementById('switchViewLabel');
 
             if (gateEl) gateEl.classList.add('hidden');
-            mainEl.classList.add('hidden');
-            emptyEl.classList.add('hidden');
-            hearingsEl.classList.add('hidden');
-            detailsEl.classList.add('hidden');
+            if (mainEl) mainEl.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.add('hidden');
+            if (hearingsEl) hearingsEl.classList.add('hidden');
+            if (detailsEl) detailsEl.classList.add('hidden');
 
             // Hide all data on the main page when signed out (except DAKboard links)
             if (currentRole === 'locked' && !isDakboardMode) {
@@ -759,16 +801,16 @@
             }
 
             if (currentView === 'hearings') {
-                hearingsEl.classList.remove('hidden');
+                if (hearingsEl) hearingsEl.classList.remove('hidden');
                 if (label) label.textContent = 'Main Board';
                 renderHearings();
             } else if (currentView === 'details') {
-                detailsEl.classList.remove('hidden');
+                if (detailsEl) detailsEl.classList.remove('hidden');
                 if (label) label.textContent = 'Hearings Board';
                 renderDetails();
             } else {
-                mainEl.classList.remove('hidden');
-                if (!state.sections.length) emptyEl.classList.remove('hidden');
+                if (mainEl) mainEl.classList.remove('hidden');
+                if (!state.sections.length && emptyEl) emptyEl.classList.remove('hidden');
                 if (label) label.textContent = 'Hearings Board';
             }
             lucide.createIcons();
@@ -1216,6 +1258,46 @@
             persistState();
             render();
             showToast('Assignment type updated');
+        }
+
+        function addDetailItem(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const name = document.getElementById('detailNameInput').value.trim();
+            const startDate = document.getElementById('detailStartDateInput').value;
+            const assignmentType = document.getElementById('detailTypeSelect').value;
+            const dnNumber = document.getElementById('detailDnInput').value.trim();
+            const currentAssignment = document.getElementById('detailFromInput').value.trim();
+            const detailAssignment = document.getElementById('detailToInput').value.trim();
+            const notes = document.getElementById('detailNotesInput').value.trim();
+            if (!name || !startDate) {
+                showToast('Please enter a name and start date');
+                return;
+            }
+            if (!Array.isArray(state.details)) state.details = [];
+            state.details.push({
+                id: 'det_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                name,
+                startDate,
+                assignmentType: assignmentType === 'permanent' ? 'permanent' : 'temporary',
+                dnNumber,
+                currentAssignment,
+                detailAssignment,
+                notes,
+                lastUpdatedBy: currentUser,
+                lastUpdatedAt: new Date().toISOString()
+            });
+            document.getElementById('detailNameInput').value = '';
+            document.getElementById('detailStartDateInput').value = '';
+            document.getElementById('detailDnInput').value = '';
+            document.getElementById('detailFromInput').value = '';
+            document.getElementById('detailToInput').value = '';
+            document.getElementById('detailNotesInput').value = '';
+            logAudit(`Added detail "${name}"`, `Start: ${formatDateMMDDYYYY(startDate)} (${assignmentType})`);
+            pruneExpiredPermanentDetails();
+            persistState();
+            render();
+            showToast(`Added detail for ${name}`);
         }
 
         function deleteDetailItem(itemId) {
