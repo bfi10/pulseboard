@@ -609,8 +609,46 @@
             return state.hearings;
         }
 
-        function classifyHearingRole(name) {
-            const text = String(name || '');
+        function ensureUsersList() {
+            if (!Array.isArray(state.users) || state.users.length === 0) {
+                state.users = [
+                    { username: 'Brian', passcode: String(state.passcode || '1234'), role: 'admin' }
+                ];
+            } else if (state.users.length === 1 && String(state.users[0].username || '').toLowerCase() === 'admin') {
+                state.users[0].username = 'Brian';
+            }
+            return state.users;
+        }
+
+        function logAudit(action, details = '') {
+            if (!Array.isArray(state.auditLog)) state.auditLog = [];
+            state.auditLog.unshift({
+                user: currentUser || 'System',
+                action: String(action || ''),
+                details: String(details || ''),
+                at: new Date().toISOString()
+            });
+            if (state.auditLog.length > 100) {
+                state.auditLog = state.auditLog.slice(0, 100);
+            }
+        }
+
+        function updateRoleUI() {
+            document.body.classList.remove('locked-mode', 'role-admin', 'role-user', 'role-viewer');
+            if (!isUnlocked || currentRole === 'viewer') {
+                document.body.classList.add('locked-mode');
+            } else {
+                document.body.classList.add(currentRole === 'admin' ? 'role-admin' : 'role-user');
+            }
+            const badge = document.getElementById('currentUserBadge');
+            if (badge) {
+                badge.textContent = isUnlocked && currentUser ? `${currentUser} (${currentRole})` : '';
+            }
+            render();
+        }
+
+        function classifyHearingRole(title) {
+            const text = String(title || '');
             if (/\(?\bccs\b\)?/i.test(text)) return 'dispatcher';
             if (/\(?\bpo\b\)?/i.test(text)) return 'patrol';
             return 'other';
