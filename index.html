@@ -658,22 +658,24 @@
         </div>
     </div>
 
-    <!-- Generic Input Modal (for Case Prep Date / Edit Name) -->
-    <div id="promptModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <!-- Delete Subcategory Confirmation Modal (Admin Only) -->
+    <div id="deleteSubModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
             <div class="flex items-center justify-between">
-                <h3 id="promptTitle" class="text-lg font-extrabold">Edit</h3>
-                <button onclick="closeModal('promptModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                <h3 class="text-lg font-extrabold text-rose-600 dark:text-rose-400">Delete Subcategory?</h3>
+                <button onclick="closeModal('deleteSubModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
-            <form onsubmit="submitPromptModal(event)" class="space-y-4">
-                <input id="promptInput" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <div class="flex justify-end gap-2">
-                    <button type="button" onclick="closeModal('promptModal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">Save</button>
-                </div>
-            </form>
+            <p id="deleteSubMessage" class="text-xs text-slate-600 dark:text-slate-400">
+                Are you sure you want to delete this subcategory? This action cannot be undone.
+            </p>
+            <input id="deleteSubSectionId" type="hidden" />
+            <input id="deleteSubId" type="hidden" />
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('deleteSubModal')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Cancel</button>
+                <button type="button" onclick="confirmDeleteSub()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm">Delete</button>
+            </div>
         </div>
     </div>
 
@@ -804,6 +806,135 @@
             if (el) el.classList.add('hidden');
         }
 
+        // ===== MANAGE USERS MODAL (ADMIN ONLY) =====
+        function openUsersModal() {
+            if (!requireAdmin()) return;
+            renderUsersList();
+            document.getElementById('usersModal').classList.remove('hidden');
+        }
+
+        function renderUsersList() {
+            const container = document.getElementById('usersListContainer');
+            if (!container) return;
+            const users = ensureUsersList();
+            container.innerHTML = users.map((u, idx) => `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="font-extrabold text-sm truncate">${escapeHtml(u.username)}</span>
+                        ${u.username === currentUser ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-[10px] font-bold">You</span>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" value="${escapeHtml(u.passcode || '')}" onchange="updateUserPasscode(${idx}, this.value)"
+                            placeholder="Passcode"
+                            class="w-24 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <select onchange="updateUserRole(${idx}, this.value)"
+                            class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Viewer</option>
+                            <option value="user" ${u.role === 'user' ? 'selected' : ''}>User</option>
+                            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+                        </select>
+                        ${users.length > 1 && u.username !== currentUser ? `
+                            <button type="button" onclick="deleteUser(${idx})"
+                                class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-900/40 transition"
+                                title="Remove user">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+
+        function handleAddUser(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const username = (document.getElementById('newUserName')?.value || '').trim();
+            const passcode = (document.getElementById('newUserPass')?.value || '').trim();
+            const role = document.getElementById('newUserRole')?.value || 'viewer';
+            if (!username || !passcode) {
+                showToast('Username and passcode are required');
+                return;
+            }
+            const users = ensureUsersList();
+            if (users.some(u => String(u.username).toLowerCase() === username.toLowerCase())) {
+                showToast('Username already exists');
+                return;
+            }
+            users.push({ username, passcode, role });
+            e.target.reset();
+            logAudit('Added user', `${username} (${role})`);
+            persistState();
+            renderUsersList();
+            showToast(`Added user "${username}"`);
+        }
+
+        function updateUserRole(idx, role) {
+            if (!requireAdmin()) return;
+            const users = ensureUsersList();
+            if (!users[idx]) return;
+            users[idx].role = role;
+            logAudit('Updated user role', `${users[idx].username} → ${role}`);
+            persistState();
+            renderUsersList();
+            showToast(`Updated ${users[idx].username}'s role to ${role}`);
+        }
+
+        function updateUserPasscode(idx, passcode) {
+            if (!requireAdmin()) return;
+            const users = ensureUsersList();
+            const cleaned = String(passcode || '').trim();
+            if (!users[idx] || !cleaned) return;
+            users[idx].passcode = cleaned;
+            logAudit('Updated user passcode', users[idx].username);
+            persistState();
+            showToast(`Updated passcode for ${users[idx].username}`);
+        }
+
+        function deleteUser(idx) {
+            if (!requireAdmin()) return;
+            const users = ensureUsersList();
+            if (users.length <= 1 || !users[idx]) return;
+            const removed = users.splice(idx, 1)[0];
+            logAudit('Deleted user', removed.username);
+            persistState();
+            renderUsersList();
+            showToast(`Removed user "${removed.username}"`);
+        }
+
+        // ===== AUDIT LOG MODAL (ADMIN ONLY) =====
+        function openAuditModal() {
+            if (!requireAdmin()) return;
+            const listEl = document.getElementById('auditList');
+            if (!listEl) return;
+            const entries = Array.isArray(state.auditLog) ? state.auditLog : [];
+            if (!entries.length) {
+                listEl.innerHTML = `<div class="text-center py-8 text-slate-400 italic">No audit log entries yet.</div>`;
+            } else {
+                listEl.innerHTML = entries.map(entry => {
+                    const ts = entry.at ? new Date(entry.at).toLocaleString() : '—';
+                    return `
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-0.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(entry.action || 'Action')}</span>
+                                <span class="text-[10px] font-medium text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(ts)}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 dark:text-slate-300">
+                                <span class="font-semibold">${escapeHtml(entry.user || 'System')}</span>
+                                ${entry.details ? ` • ${escapeHtml(entry.details)}` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            document.getElementById('auditModal').classList.remove('hidden');
+            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+
         function openPrompt(title, defaultVal, inputType, cb) {
             document.getElementById('promptTitle').textContent = title;
             const input = document.getElementById('promptInput');
@@ -820,6 +951,168 @@
             closeModal('promptModal');
             if (promptCallback) promptCallback(val);
             promptCallback = null;
+        }
+
+        // ===== AUTOMATION (AUTO PDF & JAN 1 RESET) & RESET ZERO =====
+        function openAutomationModal() {
+            if (!requireAdmin()) return;
+            updateAutomationScript();
+            document.getElementById('automationModal').classList.remove('hidden');
+        }
+
+        function updateAutomationScript() {
+            const emailInput = document.getElementById('autoEmailInput');
+            const box = document.getElementById('automationScriptBox');
+            if (!box) return;
+            const emails = (emailInput?.value || 'you@example.com').trim() || 'you@example.com';
+            box.value = `// PulseBoard Automation (Google Apps Script)
+// Paste into script.google.com -> Time-driven trigger: Daily (9am-10am) on runPulseBoardAutomation
+const PROJECT_ID = 'pulseboard-e688e';
+const API_KEY = 'AIzaSyDyynFMCshi7NfsfYP3ChXZEOMVyTToLaw';
+const DOC_URL = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/pulseboard/main_state?key=' + API_KEY;
+const RECIPIENTS = '${emails.replace(/'/g, "\\'")}';
+
+function runPulseBoardAutomation() {
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const dow = now.getDay(); // 3 = Wednesday
+  const nthWed = dow === 3 ? Math.ceil(day / 7) : 0;
+
+  const is2ndOr3rdWed = dow === 3 && (nthWed === 2 || nthWed === 3);
+  const isDec31 = month === 12 && day === 31;
+  const isJan1 = month === 1 && day === 1;
+
+  if (!is2ndOr3rdWed && !isDec31 && !isJan1) return;
+
+  const res = UrlFetchApp.fetch(DOC_URL);
+  const doc = JSON.parse(res.getContentText());
+
+  // Email PDF report BEFORE any reset
+  if (is2ndOr3rdWed || isDec31) {
+    const label = isDec31 ? 'Year-End Report (Dec 31)' : 'Scheduled Report';
+    const html = '<h2>PulseBoard ' + label + '</h2><p>Generated: ' + now.toLocaleString() + '</p><pre>' + JSON.stringify(doc.fields?.sections || {}, null, 2) + '</pre>';
+    const blob = Utilities.newBlob(html, 'text/html', 'PulseBoard.html').getAs('application/pdf').setName('PulseBoard_' + now.toISOString().slice(0, 10) + '.pdf');
+    MailApp.sendEmail({ to: RECIPIENTS, subject: 'PulseBoard ' + label, body: 'Attached is the latest PulseBoard PDF report.', attachments: [blob] });
+  }
+
+  // Jan 1: Reset all Main Board subsection counts to 0 (after Dec 31 report has been emailed)
+  if (isJan1) {
+    const sections = doc.fields?.sections?.arrayValue?.values || [];
+    sections.forEach(sec => {
+      const subs = sec.mapValue?.fields?.subs?.arrayValue?.values || [];
+      subs.forEach(sub => {
+        if (sub.mapValue?.fields) sub.mapValue.fields.value = { integerValue: '0' };
+      });
+    });
+    UrlFetchApp.fetch(DOC_URL + '&updateMask.fieldPaths=sections', {
+      method: 'patch',
+      contentType: 'application/json',
+      payload: JSON.stringify({ fields: { sections: doc.fields.sections } })
+    });
+  }
+}`;
+        }
+
+        function copyAutomationScript() {
+            const box = document.getElementById('automationScriptBox');
+            if (!box) return;
+            box.select();
+            try {
+                document.execCommand('copy');
+                showToast('Copied Google Apps Script!');
+            } catch (e) {
+                showToast('Select the text and copy manually');
+            }
+        }
+
+        function openResetZeroModal() {
+            if (!requireAdmin()) return;
+            document.getElementById('resetZeroModal').classList.remove('hidden');
+        }
+
+        function confirmResetZero() {
+            if (!requireAdmin()) return;
+            (state.sections || []).forEach(sec => {
+                (sec.subs || []).forEach(sub => {
+                    sub.value = 0;
+                    sub.lastUpdatedBy = currentUser;
+                    sub.lastUpdatedAt = new Date().toISOString();
+                });
+            });
+            logAudit('Reset Zero', 'All Main Board subsection totals set to 0');
+            closeModal('resetZeroModal');
+            persistState();
+            render();
+            showToast('All Main Board totals reset to 0');
+        }
+
+        // ===== SECTIONS & SUBSECTIONS MODALS =====
+        function openAddSectionModal() {
+            if (!requireAdmin()) return;
+            const input = document.getElementById('newSectionTitle');
+            if (input) input.value = '';
+            document.getElementById('sectionModal').classList.remove('hidden');
+            setTimeout(() => input?.focus(), 50);
+        }
+
+        function handleAddSection(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const title = (document.getElementById('newSectionTitle')?.value || '').trim();
+            if (!title) {
+                showToast('Please enter a section title');
+                return;
+            }
+            if (!Array.isArray(state.sections)) state.sections = [];
+            state.sections.push({
+                id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title,
+                subs: []
+            });
+            logAudit('Added section', title);
+            closeModal('sectionModal');
+            persistState();
+            render();
+            showToast(`Added section "${title}"`);
+        }
+
+        function openAddSubModal(sectionId) {
+            if (!requireAdmin()) return;
+            document.getElementById('subModalSectionId').value = sectionId;
+            const input = document.getElementById('newSubLabel');
+            if (input) input.value = '';
+            document.getElementById('subModal').classList.remove('hidden');
+            setTimeout(() => input?.focus(), 50);
+        }
+
+        function handleAddSub(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const sectionId = document.getElementById('subModalSectionId').value;
+            const label = (document.getElementById('newSubLabel')?.value || '').trim();
+            if (!label) {
+                showToast('Please enter a subsection name');
+                return;
+            }
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec) {
+                closeModal('subModal');
+                return;
+            }
+            if (!Array.isArray(sec.subs)) sec.subs = [];
+            sec.subs.push({
+                id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                label,
+                value: 0,
+                lastUpdatedBy: currentUser,
+                lastUpdatedAt: new Date().toISOString()
+            });
+            logAudit(`Added subsection to ${sec.title}`, label);
+            closeModal('subModal');
+            persistState();
+            render();
+            showToast(`Added "${label}" to ${sec.title}`);
         }
 
         function ensureUsersList() {
@@ -1037,9 +1330,65 @@
             }
         }
 
+        function syncDetailsToMainBoard() {
+            const details = Array.isArray(state.details) ? state.details : [];
+            let tempCount = 0;
+            let permCount = 0;
+            for (const item of details) {
+                if (!item) continue;
+                const t = String(item.assignmentType || 'temporary').toLowerCase();
+                if (t === 'permanent') permCount++;
+                else tempCount++;
+            }
+            const totalDetails = tempCount + permCount;
+
+            if (!Array.isArray(state.sections)) state.sections = [];
+            // Find "Patrol Officer Staffing" (or fall back to creating it)
+            let sec = state.sections.find(s => {
+                const title = String(s?.title || s?.name || '').trim().toLowerCase();
+                return title === 'patrol officer staffing' || title === 'patrol staffing';
+            });
+            if (!sec) {
+                sec = findOrCreateSection('Patrol Officer Staffing');
+            }
+            if (!Array.isArray(sec.subs)) sec.subs = [];
+
+            const upsertSub = (id, label, value) => {
+                let sub = sec.subs.find(x =>
+                    x && (x.id === id || String(x.label || x.name || '').trim().toLowerCase() === label.toLowerCase())
+                );
+                if (!sub) {
+                    sub = { id, label, value };
+                    sec.subs.push(sub);
+                } else {
+                    sub.value = value;
+                }
+            };
+
+            upsertSub('sub_po_temp_details', 'Temporary Details', tempCount);
+            upsertSub('sub_po_perm_assignments', 'Permanent Assignments', permCount);
+            upsertSub('sub_po_total_details', 'Details', totalDetails);
+        }
+
+        // Apply delta (newVal - oldVal) to a subsection's linked target (e.g., Departures)
+        function applySubsectionLinkDelta(sec, sub, oldVal, newVal) {
+            if (!sec || !sub || !sub.linkTargetId || !sub.linkOp || sub.linkOp === 'none') return;
+            const delta = newVal - oldVal;
+            if (delta === 0) return;
+            const target = (sec.subs || []).find(x => x && String(x.id) === String(sub.linkTargetId));
+            if (!target) return;
+            const sign = sub.linkOp === 'sub' ? -1 : 1;
+            const nextTargetVal = Math.max(0, (Number(target.value) || 0) + sign * delta);
+            target.value = nextTargetVal;
+            target.lastUpdatedBy = currentUser;
+            target.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Linked update: ${sec.title} • ${target.label}`, `${sub.label} ${delta > 0 ? '+' : ''}${delta} → ${target.label} set to ${nextTargetVal}`);
+        }
+
         // ===== RENDERERS =====
         function render() {
             syncPendingHearingsToMainBoard();
+            syncDetailsToMainBoard();
             renderMainBoard();
             if (currentView === 'hearings') renderHearings();
             if (currentView === 'details') renderDetails();
@@ -1132,17 +1481,6 @@
             return false;
         }
 
-        // ===== RENDERERS =====
-        function render() {
-            syncPendingHearingsToMainBoard();
-            renderMainBoard();
-            if (currentView === 'hearings') renderHearings();
-            if (currentView === 'details') renderDetails();
-            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
-                lucide.createIcons();
-            }
-        }
-
         function renderMainBoard() {
             const grid = document.getElementById('sectionsGrid');
             const emptyState = document.getElementById('emptyState');
@@ -1159,6 +1497,8 @@
             const isEditable = currentRole !== 'locked' && !isDakboardMode;
             grid.innerHTML = sections.map(sec => {
                 const subs = Array.isArray(sec.subs) ? sec.subs : [];
+                const secTitleLower = String(sec.title || sec.name || '').trim().toLowerCase();
+                const isLinkableSec = secTitleLower === 'radio' || /patrol.*staffing/i.test(secTitleLower);
                 return `
                     <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
                         class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
@@ -1167,37 +1507,76 @@
                                 ${isEditable ? `<i data-lucide="grip-vertical" class="w-4 h-4 text-slate-400 shrink-0"></i>` : ''}
                                 <h2 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(sec.title || sec.name || 'Section')}</h2>
                             </div>
+                            ${isEditable && currentRole === 'admin' ? `
+                                <button type="button" onclick="openAddSubModal('${escapeHtml(sec.id)}')"
+                                    class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0"
+                                    title="Add subsection to ${escapeHtml(sec.title || 'Section')}">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                </button>
+                            ` : ''}
                         </div>
                         <div class="p-4 space-y-2.5">
                             ${subs.length ? subs.map(sub => {
                                 const val = Number(sub.value) || 0;
-                                const isPendingRow = String(sub.label || sub.name || '').toLowerCase().includes('pending');
+                                const subLabelLower = String(sub.label || sub.name || '').trim().toLowerCase();
+                                const isAutoSynced = subLabelLower.includes('pending')
+                                    || subLabelLower === 'temporary details'
+                                    || subLabelLower === 'permanent assignments'
+                                    || subLabelLower === 'details';
+                                const linkOp = sub.linkOp || 'none';
+                                const linkTargetId = sub.linkTargetId || '';
+                                const otherSubs = subs.filter(x => x && String(x.id) !== String(sub.id));
                                 return `
                                     <div ${isEditable ? `draggable="true" ondragstart="handleSubDragStart(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragover="handleSubDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSubDrop(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragend="handleDragEnd(event)"` : ''}
-                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
-                                        <div class="flex items-center gap-2 min-w-0">
+                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/60 border flex flex-col gap-1.5 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
+                                        <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0 flex-1">
                                             ${isEditable ? `<i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>` : ''}
-                                            <div class="min-w-0">
-                                                <div class="text-sm font-semibold truncate">
-                                                    ${escapeHtml(sub.label || sub.name || '')}
-                                                    ${isPendingRow ? `<span class="edit-only ml-1.5 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 text-[9px] font-bold uppercase align-middle">Auto</span>` : ''}
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-sm font-semibold flex items-center gap-1.5 min-w-0">
+                                                    <span class="truncate">${escapeHtml(sub.label || sub.name || '')}</span>
+                                                    ${isEditable ? `
+                                                        <button type="button" onclick="editSubLabel('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
+                                                            class="p-0.5 rounded text-slate-400 hover:text-indigo-500 transition shrink-0"
+                                                            title="Rename subcategory">
+                                                            <i data-lucide="pencil" class="w-3 h-3"></i>
+                                                        </button>
+                                                    ` : ''}
+                                                    ${isAutoSynced ? `<span class="edit-only px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 text-[9px] font-bold uppercase shrink-0">Auto</span>` : ''}
                                                 </div>
                                                 ${formatRecentUpdate(sub)}
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1.5 shrink-0">
-                                            ${isEditable && !isPendingRow ? `
+                                            ${isEditable && !isAutoSynced ? `
                                                 <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${Math.max(0, val - 1)})"
                                                     class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-sm font-bold flex items-center justify-center transition">−</button>
                                             ` : ''}
-                                            <input type="number" min="0" value="${val}" ${isEditable && !isPendingRow ? '' : 'readonly disabled'}
+                                            <input type="number" min="0" value="${val}" ${isEditable && !isAutoSynced ? '' : 'readonly disabled'}
                                                 onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
-                                                class="w-16 text-right text-xl font-extrabold bg-transparent rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isEditable && !isPendingRow ? 'cursor-text' : 'opacity-90'}" />
-                                            ${isEditable && !isPendingRow ? `
+                                                class="w-16 text-right text-xl font-extrabold bg-transparent rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isEditable && !isAutoSynced ? 'cursor-text' : 'opacity-90'}" />
+                                            ${isEditable && !isAutoSynced ? `
                                                 <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${val + 1})"
                                                     class="w-7 h-7 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-sm font-bold flex items-center justify-center transition">+</button>
                                             ` : ''}
                                         </div>
+                                        </div>
+                                        ${isEditable && currentRole === 'admin' && isLinkableSec && otherSubs.length ? `
+                                            <div class="admin-only flex flex-wrap items-center gap-1.5 pl-5 pt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                                <span class="font-semibold">Link:</span>
+                                                <select onchange="updateSubLinkOp('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
+                                                    class="rounded-md px-1.5 py-0.5 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold ${linkOp === 'add' ? 'text-emerald-600 dark:text-emerald-400' : (linkOp === 'sub' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400')}">
+                                                    <option value="none" ${linkOp === 'none' ? 'selected' : ''}>None</option>
+                                                    <option value="add" ${linkOp === 'add' ? 'selected' : ''}>+ Add to</option>
+                                                    <option value="sub" ${linkOp === 'sub' ? 'selected' : ''}>− Subtract from</option>
+                                                </select>
+                                                <select onchange="updateSubLinkTarget('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
+                                                    class="rounded-md px-1.5 py-0.5 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200 max-w-[160px] truncate">
+                                                    <option value="">Select subsection...</option>
+                                                    ${otherSubs.map(t => `<option value="${escapeHtml(t.id)}" ${String(linkTargetId) === String(t.id) ? 'selected' : ''}>${escapeHtml(t.label || t.name || '')}</option>`).join('')}
+                                                </select>
+                                            </div>
+                                        ` : ''}
                                     </div>
                                 `;
                             }).join('') : `<div class="text-xs text-slate-400 italic">No subsections yet.</div>`}
@@ -1207,12 +1586,86 @@
             }).join('');
         }
 
-        // ===== DRAG & DROP REORDERING (MAIN BOARD) =====
-        function handleSectionDragStart(e, sectionId) {
-            if (currentRole === 'locked' || isDakboardMode) return;
-            dragState = { type: 'section', sectionId };
-            e.dataTransfer.effectAllowed = 'move';
-            e.currentTarget.classList.add('dragging');
+        function editSubLabel(sectionId, subId) {
+            if (!requireSignedIn()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            openPrompt('Edit Subcategory Name', sub.label || sub.name || '', 'text', (newLabel) => {
+                const cleaned = String(newLabel || '').trim();
+                if (!cleaned) return;
+                const oldLabel = sub.label || sub.name || '';
+                sub.label = cleaned;
+                sub.lastUpdatedBy = currentUser;
+                sub.lastUpdatedAt = new Date().toISOString();
+                logAudit(`Renamed subcategory in ${sec.title}`, `"${oldLabel}" → "${cleaned}"`);
+                persistState();
+                render();
+                showToast(`Renamed to "${cleaned}"`);
+            });
+        }
+
+        function updateSubLinkOp(sectionId, subId, op) {
+            if (!requireAdmin()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            sub.linkOp = (op === 'add' || op === 'sub') ? op : 'none';
+            if (sub.linkOp === 'none') sub.linkTargetId = '';
+            sub.lastUpdatedBy = currentUser;
+            sub.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated link operation in ${sec.title}`, `${sub.label}: ${sub.linkOp}`);
+            persistState();
+            render();
+        }
+
+        function updateSubLinkTarget(sectionId, subId, targetId) {
+            if (!requireAdmin()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            sub.linkTargetId = targetId || '';
+            if (targetId && (!sub.linkOp || sub.linkOp === 'none')) sub.linkOp = 'add';
+            const target = sec.subs.find(x => x && String(x.id) === String(targetId));
+            sub.lastUpdatedBy = currentUser;
+            sub.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated linked subsection in ${sec.title}`, `${sub.label} → ${target ? target.label : 'None'}`);
+            persistState();
+            render();
+        }
+
+        function openDeleteSubModal(sectionId, subId) {
+            if (!requireAdmin()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            document.getElementById('deleteSubSectionId').value = sectionId;
+            document.getElementById('deleteSubId').value = subId;
+            document.getElementById('deleteSubMessage').innerHTML =
+                `Are you sure you want to delete <strong>"${escapeHtml(sub.label || sub.name || 'this subcategory')}"</strong> from <strong>${escapeHtml(sec.title || 'this section')}</strong>? This action cannot be undone.`;
+            document.getElementById('deleteSubModal').classList.remove('hidden');
+        }
+
+        function confirmDeleteSub() {
+            if (!requireAdmin()) return;
+            const sectionId = document.getElementById('deleteSubSectionId').value;
+            const subId = document.getElementById('deleteSubId').value;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) {
+                closeModal('deleteSubModal');
+                return;
+            }
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            sec.subs = sec.subs.filter(x => x && String(x.id) !== String(subId));
+            logAudit(`Deleted subcategory from ${sec.title}`, sub ? (sub.label || sub.name || subId) : subId);
+            closeModal('deleteSubModal');
+            persistState();
+            render();
+            showToast(`Deleted "${sub ? (sub.label || sub.name || 'subcategory') : 'subcategory'}"`);
         }
 
         function handleSubDragStart(e, sectionId, subId) {
@@ -1291,10 +1744,12 @@
             const sub = sec.subs.find(x => x && String(x.id) === String(subId));
             if (!sub) return;
             const nextVal = Math.max(0, parseInt(rawValue, 10) || 0);
+            const oldVal = Number(sub.value) || 0;
             sub.value = nextVal;
             sub.lastUpdatedBy = currentUser;
             sub.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated ${sec.title} • ${sub.label}`, `Set to ${nextVal}`);
+            applySubsectionLinkDelta(sec, sub, oldVal, nextVal);
             persistState();
             render();
         }
@@ -1620,31 +2075,493 @@
             render();
         }
 
+        // ===== DAKBOARD LINK & PDF EXPORTS =====
+        function copyDakboardLink(view = 'main') {
+            const base = window.location.origin + window.location.pathname;
+            const url = view === 'main'
+                ? `${base}?mode=dakboard`
+                : `${base}?mode=dakboard&view=${encodeURIComponent(view)}`;
+
+            // Use execCommand fallback for iframe/clipboard compatibility
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Copied ${view === 'main' ? 'Main Board' : (view === 'hearings' ? 'Hearings' : 'Detail Tracker')} DAKboard link!`);
+            } catch (e) {
+                showToast(`Link: ${url}`);
+            } finally {
+                document.body.removeChild(ta);
+            }
+        }
+
+        function exportPDF() {
+            const jspdf = window.jspdf;
+            if (!jspdf || !jspdf.jsPDF) {
+                showToast('PDF library failed to load');
+                return;
+            }
+            // Ensure auto-synced rows are completely up to date before printing
+            syncPendingHearingsToMainBoard();
+            syncDetailsToMainBoard();
+
+            const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 12;
+            const gap = 6;
+            const cols = 3;
+            const cardW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
+            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('main') : new Date().toLocaleString();
+
+            const cleanPdfText = (val) => String(val ?? '')
+                .replace(/[—–]/g, '-')
+                .replace(/→/g, '->')
+                .replace(/•/g, '|')
+                .replace(/['’]/g, "'");
+
+            const drawHeader = (pageNum) => {
+                doc.setFillColor(241, 245, 249);
+                doc.roundedRect(margin, 8, pageW - margin * 2, 13, 2, 2, 'F');
+                doc.setDrawColor(203, 213, 225);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(margin, 8, pageW - margin * 2, 13, 2, 2, 'S');
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(14);
+                doc.setFont(undefined, 'bold');
+                doc.text('PulseBoard - Main Dashboard', margin + 4, 15.8);
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(71, 85, 105);
+                doc.text(cleanPdfText(`Last Updated: ${lastUpdated}   |   Printed: ${new Date().toLocaleString()}${pageNum > 1 ? `   |   Page ${pageNum}` : ''}`), pageW - margin - 4, 15.6, { align: 'right' });
+                return 26;
+            };
+
+            let pageNum = 1;
+            drawHeader(pageNum);
+
+            const sourceState = window.state || state || {};
+            const sections = Array.isArray(sourceState.sections)
+                ? sourceState.sections
+                : (sourceState.sections && typeof sourceState.sections === 'object' ? Object.values(sourceState.sections) : []);
+
+            if (!sections.length) {
+                doc.setFontSize(11);
+                doc.setTextColor(100, 116, 139);
+                doc.text('No Main Board sections found.', margin, 36);
+                doc.save(`PulseBoard_Main_${getTodayIso()}.pdf`);
+                showToast('No Main Board sections found to export');
+                return;
+            }
+
+            // Use independent column Y cursors so tall sections never clip or waste space
+            const colY = Array(cols).fill(26);
+
+            sections.forEach((sec) => {
+                if (!sec) return;
+                const subs = Array.isArray(sec.subs)
+                    ? sec.subs
+                    : (sec.subs && typeof sec.subs === 'object' ? Object.values(sec.subs) : []);
+                const rowH = 8.2;
+                const cardH = Math.max(22, 12 + Math.max(1, subs.length) * rowH + 3);
+
+                // Pick the shortest column
+                let colIdx = 0;
+                for (let i = 1; i < cols; i++) {
+                    if (colY[i] < colY[colIdx]) colIdx = i;
+                }
+
+                // Start a new page if it won't fit
+                if (colY[colIdx] + cardH > pageH - margin) {
+                    doc.addPage();
+                    pageNum++;
+                    const topY = drawHeader(pageNum);
+                    for (let i = 0; i < cols; i++) colY[i] = topY;
+                    colIdx = 0;
+                }
+
+                const x = margin + colIdx * (cardW + gap);
+                const y = colY[colIdx];
+
+                // Printer-friendly DAKboard card
+                doc.setFillColor(255, 255, 255);
+                doc.setDrawColor(148, 163, 184);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(x, y, cardW, cardH, 2.5, 2.5, 'FD');
+
+                // Header bar
+                doc.setFillColor(226, 232, 240);
+                doc.roundedRect(x, y, cardW, 9, 2.5, 2.5, 'F');
+                doc.rect(x, y + 5, cardW, 4, 'F');
+                doc.setDrawColor(203, 213, 225);
+                doc.line(x, y + 9, x + cardW, y + 9);
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(10);
+                doc.setFont(undefined, 'bold');
+                const safeTitle = cleanPdfText(sec.title || sec.name || 'Section');
+                doc.text(doc.splitTextToSize(safeTitle, cardW - 7)[0] || safeTitle, x + 3.5, y + 6.1);
+
+                // Subsection rows
+                if (!subs.length) {
+                    doc.setFontSize(8.5);
+                    doc.setFont(undefined, 'italic');
+                    doc.setTextColor(100, 116, 139);
+                    doc.text('No subsections', x + 3.5, y + 15);
+                } else {
+                    let ry = y + 14.5;
+                    subs.forEach((sub, sIdx) => {
+                        if (!sub) return;
+                        if (sIdx > 0) {
+                            doc.setDrawColor(226, 232, 240);
+                            doc.setLineWidth(0.2);
+                            doc.line(x + 3, ry - 4.8, x + cardW - 3, ry - 4.8);
+                        }
+                        doc.setFontSize(8.8);
+                        doc.setFont(undefined, 'normal');
+                        doc.setTextColor(30, 41, 59);
+                        const rawLabel = cleanPdfText(sub.label || sub.name || '');
+                        const lbl = doc.splitTextToSize(rawLabel, cardW - 22)[0] || rawLabel;
+                        doc.text(lbl, x + 3.5, ry);
+
+                        doc.setFontSize(11.5);
+                        doc.setFont(undefined, 'bold');
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(String(Number(sub.value) || 0), x + cardW - 3.5, ry + 0.4, { align: 'right' });
+                        ry += rowH;
+                    });
+                }
+
+                colY[colIdx] += cardH + gap;
+            });
+
+            doc.save(`PulseBoard_Main_${getTodayIso()}.pdf`);
+            showToast(`Exported ${sections.length} section(s) to Main Board PDF`);
+        }
+
+        function exportHearingsPDF() {
+            const jspdf = window.jspdf;
+            if (!jspdf || !jspdf.jsPDF) {
+                showToast('PDF library failed to load');
+                return;
+            }
+            const doc = new jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 12;
+            const contentW = pageW - margin * 2;
+            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('hearings') : new Date().toLocaleString();
+
+            const drawHeader = (pageNum) => {
+                doc.setFillColor(241, 245, 249);
+                doc.roundedRect(margin, 8, contentW, 13, 2, 2, 'F');
+                doc.setDrawColor(203, 213, 225);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(margin, 8, contentW, 13, 2, 2, 'S');
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(13.5);
+                doc.setFont(undefined, 'bold');
+                doc.text('PulseBoard - Hearings Board', margin + 4, 15.8);
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(71, 85, 105);
+                doc.text(`Last Updated: ${lastUpdated}   |   Printed: ${new Date().toLocaleString()}${pageNum > 1 ? `   |   Page ${pageNum}` : ''}`, pageW - margin - 4, 15.6, { align: 'right' });
+                return 26;
+            };
+
+            let pageNum = 1;
+            let y = drawHeader(pageNum);
+
+            (state.hearings || []).forEach(list => {
+                const title = normalizeHearingType(list.type) === 'safety' ? "Safety Director's Hearing" : "Chief's Hearing";
+                const prep = list.prepDate ? `   |   Prep: ${formatDateMMDDYYYY(list.prepDate)}` : '';
+
+                if (y > pageH - 42) { doc.addPage(); pageNum++; y = drawHeader(pageNum); }
+
+                // Section Banner matching DAKboard header
+                doc.setFillColor(226, 232, 240);
+                doc.roundedRect(margin, y, contentW, 9.5, 2, 2, 'F');
+                doc.setDrawColor(148, 163, 184);
+                doc.setLineWidth(0.3);
+                doc.roundedRect(margin, y, contentW, 9.5, 2, 2, 'S');
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(10.5);
+                doc.setFont(undefined, 'bold');
+                doc.text(`${title} - ${formatDateMMDDYYYY(list.date) || 'Date TBD'}${prep}`, margin + 3.5, y + 6.4);
+                y += 12.5;
+
+                const cases = Array.isArray(list.cases) ? [...list.cases] : [];
+                cases.sort((a, b) => {
+                    const na = getHearingCaseName(a).replace(/^\d+[\.\)]\s*/, '').trim();
+                    const nb = getHearingCaseName(b).replace(/^\d+[\.\)]\s*/, '').trim();
+                    const ca = /\(CCS\)/i.test(na);
+                    const cb = /\(CCS\)/i.test(nb);
+                    if (ca !== cb) return ca ? 1 : -1;
+                    return na.localeCompare(nb, undefined, { sensitivity: 'base' });
+                });
+
+                cases.forEach(c => {
+                    const obj = (c && typeof c === 'object') ? c : {};
+                    const name = getHearingCaseName(c).replace(/^\d+[\.\)]\s*/, '').trim();
+                    const isCCS = /\(CCS\)/i.test(name);
+                    const isD = Boolean(obj.downloadsCompleted || obj.downloads || obj.packetReady || obj.packet);
+                    const isN = Boolean(obj.notificationsMade || obj.notified);
+                    const isL = Boolean(obj.chargeLetterReceived || obj.chargeLetter);
+                    const doneCount = (isD ? 1 : 0) + (isN ? 1 : 0) + (isL ? 1 : 0);
+
+                    const boxH = obj.notes ? 31 : 26;
+                    if (y + boxH > pageH - margin) { doc.addPage(); pageNum++; y = drawHeader(pageNum); }
+
+                    // Subtle printer-friendly tint matching red/yellow/green status
+                    if (doneCount === 3) doc.setFillColor(236, 253, 245);
+                    else if (doneCount > 0) doc.setFillColor(255, 251, 235);
+                    else doc.setFillColor(255, 241, 242);
+                    doc.setDrawColor(doneCount === 3 ? 16 : (doneCount > 0 ? 217 : 225), doneCount === 3 ? 185 : (doneCount > 0 ? 119 : 29), doneCount === 3 ? 129 : (doneCount > 0 ? 6 : 72));
+                    doc.setLineWidth(0.45);
+                    doc.roundedRect(margin, y, contentW, boxH, 2.5, 2.5, 'FD');
+
+                    // Name + optional CCS dot + X/3 badge
+                    let nameX = margin + 4;
+                    if (isCCS) {
+                        doc.setFillColor(225, 29, 72);
+                        doc.circle(nameX + 1.2, y + 5.2, 1.4, 'F');
+                        nameX += 4.2;
+                    }
+                    doc.setTextColor(15, 23, 42);
+                    doc.setFontSize(10.5);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(name, nameX, y + 6.2);
+
+                    doc.setFontSize(8.5);
+                    doc.text(`${doneCount}/3`, margin + contentW - 4, y + 6, { align: 'right' });
+
+                    // Checkbox status line
+                    doc.setFontSize(8.5);
+                    doc.setFont(undefined, 'normal');
+                    doc.setTextColor(51, 65, 85);
+                    doc.text(
+                        `${isD ? '[X]' : '[  ]'} Downloads Completed      ${isN ? '[X]' : '[  ]'} Notifications Made      ${isL ? '[X]' : '[  ]'} Charge Letter Received`,
+                        margin + 4, y + 11.2
+                    );
+
+                    let lineY = y + 16.5;
+                    if (obj.notes) {
+                        doc.setFontSize(8);
+                        doc.setFont(undefined, 'italic');
+                        doc.setTextColor(71, 85, 105);
+                        doc.text(doc.splitTextToSize(`Saved Note: ${String(obj.notes)}`, contentW - 8)[0], margin + 4, lineY - 0.5);
+                        lineY += 5;
+                    }
+
+                    // Generous handwritten note lines
+                    doc.setDrawColor(148, 163, 184);
+                    doc.setLineWidth(0.25);
+                    doc.setFont(undefined, 'normal');
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(100, 116, 139);
+                    doc.text('Notes:', margin + 4, lineY + 0.6);
+                    doc.line(margin + 15, lineY + 0.6, margin + contentW - 4, lineY + 0.6);
+                    doc.line(margin + 4, lineY + 6.4, margin + contentW - 4, lineY + 6.4);
+
+                    y += boxH + 4;
+                });
+                y += 4;
+            });
+
+            doc.save(`PulseBoard_Hearings_${getTodayIso()}.pdf`);
+            showToast('Printable Hearings PDF with note lines downloaded');
+        }
+
+        function exportDetailsPDF() {
+            const jspdf = window.jspdf;
+            if (!jspdf || !jspdf.jsPDF) {
+                showToast('PDF library failed to load');
+                return;
+            }
+            const doc = new jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 12;
+            const contentW = pageW - margin * 2;
+            const lastUpdated = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel('details') : new Date().toLocaleString();
+
+            const drawHeader = (pageNum) => {
+                doc.setFillColor(241, 245, 249);
+                doc.roundedRect(margin, 8, contentW, 13, 2, 2, 'F');
+                doc.setDrawColor(203, 213, 225);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(margin, 8, contentW, 13, 2, 2, 'S');
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(13.5);
+                doc.setFont(undefined, 'bold');
+                doc.text('PulseBoard - Detail Tracker', margin + 4, 15.8);
+                doc.setFontSize(8);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(71, 85, 105);
+                doc.text(`Last Updated: ${lastUpdated}   |   Printed: ${new Date().toLocaleString()}${pageNum > 1 ? `   |   Page ${pageNum}` : ''}`, pageW - margin - 4, 15.6, { align: 'right' });
+                return 26;
+            };
+
+            let pageNum = 1;
+            let y = drawHeader(pageNum);
+            const details = Array.isArray(state.details) ? [...state.details] : [];
+            details.sort((a, b) => String(a?.startDate || '9999-12-31').localeCompare(String(b?.startDate || '9999-12-31')));
+
+            details.forEach(item => {
+                const cardH = item.notes ? 23 : 18.5;
+                if (y + cardH > pageH - margin) { doc.addPage(); pageNum++; y = drawHeader(pageNum); }
+                const m = getDetailMetrics(item.startDate);
+                const isOver = m.elapsed >= 121;
+                const badgeVal = isOver ? `${m.elapsed}` : `${m.remaining}`;
+                const badgeLbl = isOver ? 'DAYS OVER' : (m.remaining === 1 ? 'DAY LEFT' : 'DAYS LEFT');
+
+                doc.setFillColor(255, 255, 255);
+                doc.setDrawColor(148, 163, 184);
+                doc.setLineWidth(0.35);
+                doc.roundedRect(margin, y, contentW, cardH, 2.5, 2.5, 'FD');
+
+                doc.setTextColor(15, 23, 42);
+                doc.setFontSize(11);
+                doc.setFont(undefined, 'bold');
+                doc.text(String(item.name || ''), margin + 4, y + 6.2);
+
+                doc.setFontSize(8.5);
+                doc.setFont(undefined, 'normal');
+                doc.setTextColor(51, 65, 85);
+                const route = (item.from || item.to) ? `${item.from || '-'} -> ${item.to || '-'}` : '';
+                const meta = [route, item.dn ? `DN: ${item.dn}` : '', `Start: ${formatDateMMDDYYYY(item.startDate) || '-'}`, `Ends: ${m.endDateFormatted}`].filter(Boolean).join('  |  ');
+                doc.text(meta, margin + 4, y + 11.8);
+                if (item.notes) {
+                    doc.setFontSize(8);
+                    doc.setTextColor(71, 85, 105);
+                    doc.text(doc.splitTextToSize(`Notes: ${String(item.notes)}`, contentW - 40)[0], margin + 4, y + 17);
+                }
+
+                // Right color-coded Days Left / Over box
+                const boxW = 30;
+                const bx = margin + contentW - boxW - 2.5;
+                const by = y + 2;
+                const bh = cardH - 4;
+                if (m.elapsed >= 116) doc.setFillColor(225, 29, 72);
+                else if (m.elapsed >= 91) doc.setFillColor(217, 119, 6);
+                else doc.setFillColor(5, 150, 105);
+                doc.roundedRect(bx, by, boxW, bh, 2, 2, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(14);
+                doc.setFont(undefined, 'bold');
+                doc.text(badgeVal, bx + boxW / 2, by + bh / 2 + 1, { align: 'center' });
+                doc.setFontSize(6.5);
+                doc.text(badgeLbl, bx + boxW / 2, by + bh / 2 + 4.8, { align: 'center' });
+
+                y += cardH + 3.5;
+            });
+
+            doc.save(`PulseBoard_Details_${getTodayIso()}.pdf`);
+            showToast('Printer-friendly Detail Tracker PDF downloaded');
+        }
+
+        // ===== DETAIL TRACKER ACTIONS =====
+        function addDetailItem(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            const name = (document.getElementById('detailNameInput')?.value || '').trim();
+            const startDate = document.getElementById('detailStartDateInput')?.value || '';
+            const assignmentType = document.getElementById('detailTypeSelect')?.value || 'temporary';
+            const dn = (document.getElementById('detailDnInput')?.value || '').trim();
+            const from = (document.getElementById('detailFromInput')?.value || '').trim();
+            const to = (document.getElementById('detailToInput')?.value || '').trim();
+            const notes = (document.getElementById('detailNotesInput')?.value || '').trim();
+
+            if (!name || !startDate) {
+                showToast('Name and Start Date are required');
+                return;
+            }
+            if (!Array.isArray(state.details)) state.details = [];
+            state.details.push({
+                id: `dt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name,
+                startDate,
+                assignmentType,
+                dn,
+                from,
+                to,
+                notes,
+                lastUpdatedBy: currentUser,
+                lastUpdatedAt: new Date().toISOString()
+            });
+
+            e.target.reset();
+            logAudit('Added detail entry', `${name} (${from} → ${to})`);
+            persistState();
+            render();
+            showToast(`Added ${name} to Detail Tracker`);
+        }
+
+        function deleteDetailItem(id) {
+            if (!requireAdmin()) return;
+            if (!Array.isArray(state.details)) return;
+            const item = state.details.find(d => d && String(d.id) === String(id));
+            state.details = state.details.filter(d => d && String(d.id) !== String(id));
+            logAudit('Removed detail entry', item ? item.name : id);
+            persistState();
+            render();
+            showToast('Detail entry removed');
+        }
+
         function renderDetails() {
             const container = document.getElementById('detailsDynamicList');
             if (!container) return;
-            const details = Array.isArray(state.details) ? state.details : [];
+            const details = Array.isArray(state.details) ? [...state.details] : [];
             if (!details.length) {
                 container.innerHTML = `<div class="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No active detail assignments.</div>`;
                 return;
             }
+            // Sort oldest to newest by startDate
+            details.sort((a, b) => {
+                const da = a && a.startDate ? String(a.startDate) : '9999-12-31';
+                const db = b && b.startDate ? String(b.startDate) : '9999-12-31';
+                return da.localeCompare(db);
+            });
+            const isEditable = currentRole !== 'locked' && !isDakboardMode;
             container.innerHTML = details.map(item => {
                 const m = getDetailMetrics(item.startDate);
+                // Color-coded box based on elapsed days: 0-90 green, 91-115 yellow, 116-120+ red
+                const daysBoxClass = m.elapsed >= 116
+                    ? 'bg-rose-600 text-white border-rose-500 shadow-rose-500/30'
+                    : (m.elapsed >= 91
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/30'
+                        : 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-500/30');
+                const isOver = m.elapsed >= 121;
+                const daysValue = isOver ? m.elapsed : m.remaining;
+                const daysLabel = isOver ? 'DAYS OVER' : (m.remaining === 1 ? 'DAY LEFT' : 'DAYS LEFT');
                 return `
-                    <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-base font-extrabold">${escapeHtml(item.name || '')}</h3>
-                            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                    <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-lg font-extrabold tracking-tight">${escapeHtml(item.name || '')}</h3>
+                                ${isEditable ? `
+                                    <button type="button" onclick="deleteDetailItem('${escapeHtml(item.id)}')"
+                                        class="ml-1 p-1 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-900/40 transition"
+                                        title="Delete detail entry">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="text-sm text-slate-600 dark:text-slate-300 font-semibold">
                                 ${escapeHtml(item.from || '—')} → ${escapeHtml(item.to || '—')}
                                 ${item.dn ? ` • DN: ${escapeHtml(item.dn)}` : ''}
                             </div>
-                            ${item.notes ? `<div class="text-xs text-slate-400 mt-1">${escapeHtml(item.notes)}</div>` : ''}
+                            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                Start: ${escapeHtml(formatDateMMDDYYYY(item.startDate) || '—')} • 120-Day End: ${escapeHtml(m.endDateFormatted)} • Day ${Math.max(0, m.elapsed)} of 120
+                            </div>
+                            ${item.notes ? `<div class="text-xs text-slate-600 dark:text-slate-300 pt-1 italic">${escapeHtml(item.notes)}</div>` : ''}
                         </div>
-                        <div class="text-right">
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${item.assignmentType === 'permanent' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}">
-                                ${escapeHtml(item.assignmentType || 'temporary')}
-                            </span>
-                            <div class="text-xs font-semibold text-slate-500 mt-1">Ends: ${escapeHtml(m.endDateFormatted)} (${m.remaining}d left)</div>
+                        <div class="shrink-0 min-w-[116px] px-4 py-3 rounded-2xl border-2 shadow-lg text-center ${daysBoxClass}">
+                            <div class="text-3xl sm:text-4xl font-black leading-none tracking-tight">${daysValue}</div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider mt-1 opacity-95">${daysLabel}</div>
                         </div>
                     </div>
                 `;
