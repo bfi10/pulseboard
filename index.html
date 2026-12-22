@@ -11,26 +11,95 @@
             darkMode: 'class'
         };
     </script>
-    <!-- Lucide Icons -->
+    <!-- Lucide Icons & jsPDF -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        /* Role visibility helpers */
+        /* Role-based visibility: hide all edit/admin links & buttons until signed in */
         body.mode-locked .edit-only,
-        body.mode-locked .admin-only { display: none !important; }
+        body.mode-locked .admin-only {
+            display: none !important;
+        }
         body.mode-user .admin-only,
-        body.mode-user .locked-only { display: none !important; }
-        body.mode-admin .locked-only { display: none !important; }
-        body.dakboard-mode .dakboard-hide,
-        body.dakboard-mode .edit-only,
-        body.dakboard-mode .admin-only,
-        body.dakboard-mode .locked-only { display: none !important; }
+        body.mode-user .locked-only {
+            display: none !important;
+        }
+        body.mode-admin .locked-only {
+            display: none !important;
+        }
+        body.dakboard-mode .dakboard-hide {
+            display: none !important;
+        }
 
-        /* Enhanced 65-inch TV / Distance Readability */
+        /* Enhanced 65-inch TV / Distance Readability & Clean DAKboard Embed */
+        html:has(body.dakboard-mode),
+        body.dakboard-mode {
+            background: transparent !important;
+            background-color: transparent !important;
+        }
+        body.dakboard-mode header {
+            display: none !important;
+        }
         body.dakboard-mode main {
             max-width: 100% !important;
-            padding: 2rem 3rem !important;
+            padding: 0.75rem 1rem !important;
+            margin: 0 !important;
+            background: transparent !important;
+        }
+        /* Frosted glass cards & subsection boxes in DAKboard mode */
+        body.dakboard-mode #sectionsGrid section,
+        body.dakboard-mode #hearingsDynamicList section,
+        body.dakboard-mode #detailsDynamicList > div {
+            background: rgba(15, 23, 42, 0.42) !important;
+            backdrop-filter: blur(16px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28) !important;
+        }
+        body.dakboard-mode #sectionsGrid section > div:first-child,
+        body.dakboard-mode #hearingsDynamicList section > div:first-child {
+            background: rgba(15, 23, 42, 0.62) !important;
+            backdrop-filter: blur(18px) !important;
+            -webkit-backdrop-filter: blur(18px) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+        }
+        body.dakboard-mode #sectionsGrid section .p-2\.5,
+        body.dakboard-mode #hearingsDynamicList .p-3 {
+            background: rgba(255, 255, 255, 0.10) !important;
+            backdrop-filter: blur(10px) !important;
+            -webkit-backdrop-filter: blur(10px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        }
+        html:not(.dark) body.dakboard-mode #sectionsGrid section,
+        html:not(.dark) body.dakboard-mode #hearingsDynamicList section,
+        html:not(.dark) body.dakboard-mode #detailsDynamicList > div {
+            background: rgba(255, 255, 255, 0.48) !important;
+            border: 1px solid rgba(255, 255, 255, 0.55) !important;
+        }
+        html:not(.dark) body.dakboard-mode #sectionsGrid section > div:first-child,
+        html:not(.dark) body.dakboard-mode #hearingsDynamicList section > div:first-child {
+            background: rgba(255, 255, 255, 0.68) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.45) !important;
+        }
+        html:not(.dark) body.dakboard-mode #sectionsGrid section .p-2\.5,
+        html:not(.dark) body.dakboard-mode #hearingsDynamicList .p-3 {
+            background: rgba(255, 255, 255, 0.38) !important;
+            border: 1px solid rgba(255, 255, 255, 0.5) !important;
+        }
+        body.dakboard-mode #dakboardMiniBar {
+            display: flex !important;
+        }
+        /* Sticky section headers during scroll */
+        #sectionsGrid section > div:first-child,
+        #hearingsDynamicList section > div:first-child {
+            position: sticky;
+            top: 4.5rem;
+            z-index: 15;
+            backdrop-filter: blur(8px);
+        }
+        body.dakboard-mode #sectionsGrid section > div:first-child,
+        body.dakboard-mode #hearingsDynamicList section > div:first-child {
+            top: 0;
         }
         body.dakboard-mode header .max-w-7xl {
             max-width: 100% !important;
@@ -273,7 +342,6 @@
         <div id="hearingsView" class="hidden space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
-                    <i data-lucide="scale" class="w-5 h-5 text-violet-500"></i>
                     <h2 class="text-xl font-extrabold tracking-tight">Hearings Board</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -634,6 +702,7 @@
             details: [],
             auditLog: []
         };
+        window.state = state;
 
         let currentUser = null;
         let currentRole = 'locked'; // 'locked' | 'user' | 'admin'
@@ -679,6 +748,41 @@
             el.classList.remove('hidden');
             clearTimeout(el._t);
             el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+
+        function setSyncStatus(status) {
+            const badge = document.getElementById('syncStatusBadge');
+            const dot = document.getElementById('syncStatusDot');
+            const text = document.getElementById('syncStatusText');
+            if (!badge || !dot || !text) return;
+            if (status === 'online') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                text.textContent = 'Online • Synced';
+            } else if (status === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+                text.textContent = 'Online • Syncing...';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+                text.textContent = 'Offline';
+            }
+        }
+
+        function updateLastUpdatedBadge() {
+            const el = document.getElementById('dakboardLastUpdated');
+            if (!el) return;
+            const scope = currentView === 'hearings' ? 'hearings' : (currentView === 'details' ? 'details' : 'main');
+            const label = typeof getLastUpdatedLabel === 'function' ? getLastUpdatedLabel(scope) : 'N/A';
+            el.textContent = `Last Updated: ${label}`;
+            el.classList.remove('hidden');
+        }
+
+        function persistState() {
+            if (typeof window._saveStateFn === 'function') {
+                window._saveStateFn(state);
+            }
         }
 
         function closeModal(id) {
@@ -839,88 +943,27 @@
                 if (emptyState) emptyState.classList.add('hidden');
                 if (hearingsView) hearingsView.classList.add('hidden');
                 if (detailsView) detailsView.classList.add('hidden');
-                updateLastUpdatedBadge();
                 return;
             }
 
             if (lockedGate) lockedGate.classList.add('hidden');
-
-            if (currentView === 'hearings') {
-                if (sectionsGrid) sectionsGrid.classList.add('hidden');
-                if (emptyState) emptyState.classList.add('hidden');
-                if (hearingsView) hearingsView.classList.remove('hidden');
-                if (detailsView) detailsView.classList.add('hidden');
-                if (switchLabel) switchLabel.textContent = 'Main Board';
-            } else if (currentView === 'details') {
-                if (sectionsGrid) sectionsGrid.classList.add('hidden');
-                if (emptyState) emptyState.classList.add('hidden');
-                if (hearingsView) hearingsView.classList.add('hidden');
-                if (detailsView) detailsView.classList.remove('hidden');
-                if (switchLabel) switchLabel.textContent = 'Hearings Board';
-            } else {
-                if (sectionsGrid) sectionsGrid.classList.remove('hidden');
-                if (hearingsView) hearingsView.classList.add('hidden');
-                if (detailsView) detailsView.classList.add('hidden');
-                if (switchLabel) switchLabel.textContent = 'Hearings Board';
-                if (emptyState) {
-                    if (!Array.isArray(state.sections) || !state.sections.length) {
-                        emptyState.classList.remove('hidden');
-                    } else {
-                        emptyState.classList.add('hidden');
-                    }
-                }
-            }
-
+            if (sectionsGrid) sectionsGrid.classList.toggle('hidden', currentView !== 'main');
+            if (emptyState) emptyState.classList.toggle('hidden', currentView !== 'main' || (Array.isArray(state.sections) && state.sections.length > 0));
+            if (hearingsView) hearingsView.classList.toggle('hidden', currentView !== 'hearings');
+            if (detailsView) detailsView.classList.toggle('hidden', currentView !== 'details');
+            if (switchLabel) switchLabel.textContent = currentView === 'hearings' ? 'Main Board' : 'Hearings Board';
             render();
         }
 
-        function updateLastUpdatedBadge() {
-            const el = document.getElementById('dakboardLastUpdated');
-            if (!el) return;
-            el.classList.remove('hidden');
-            const scope = currentView === 'hearings' ? 'hearings' : (currentView === 'details' ? 'details' : 'main');
-            el.textContent = `Last Updated: ${getLastUpdatedLabel(scope)}`;
-        }
-
-        function setSyncStatus(mode) {
-            const badge = document.getElementById('syncStatusBadge');
-            const dot = document.getElementById('syncStatusDot');
-            const text = document.getElementById('syncStatusText');
-            if (!badge || !dot || !text) return;
-            if (mode === 'syncing') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-[10px]';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping';
-                text.textContent = 'Syncing...';
-            } else if (mode === 'offline') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-bold text-[10px]';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-                text.textContent = 'Offline';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
-                text.textContent = 'Online • Synced';
-            }
-        }
-
-        // ===== RENDERERS =====
-        function render() {
-            syncPendingHearingsToMainBoard();
-            renderMainBoard();
-            if (currentView === 'hearings') renderHearings();
-            if (currentView === 'details') renderDetails();
-            updateLastUpdatedBadge();
-            lucide.createIcons();
-        }
-
-        function getHearingCaseName(obj) {
-            if (typeof obj === 'string') return obj;
-            if (!obj || typeof obj !== 'object') return '';
-            return String(obj.name || obj.label || obj.title || obj.person || obj.officer || obj.text || obj.displayName || obj.entry || '');
+        // ===== HEARINGS & MAIN BOARD SYNC HELPERS =====
+        function getHearingCaseName(c) {
+            if (typeof c === 'string') return c;
+            if (!c || typeof c !== 'object') return '';
+            return String(c.name || c.label || c.title || c.person || c.officer || c.text || c.displayName || c.entry || '');
         }
 
         function normalizeHearingType(type) {
-            const t = String(type || '').toLowerCase();
-            return t.includes('safety') ? 'safety' : 'chiefs';
+            return String(type || '').toLowerCase().includes('safety') ? 'safety' : 'chiefs';
         }
 
         function classifyHearingRole(name) {
@@ -932,30 +975,23 @@
 
         function findOrCreateSection(title) {
             if (!Array.isArray(state.sections)) state.sections = [];
-            const target = String(title || '').trim().toLowerCase();
-            let sec = state.sections.find(s => s && String(s.title || s.name || '').trim().toLowerCase() === target);
+            let sec = state.sections.find(s => s && String(s.title || s.name || '').trim().toLowerCase() === title.toLowerCase());
             if (!sec) {
-                sec = {
-                    id: 'sec_' + target.replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36),
-                    title,
-                    subs: []
-                };
+                sec = { id: 'sec_' + title.toLowerCase().replace(/\W+/g, '_'), title, subs: [] };
                 state.sections.push(sec);
             }
             if (!Array.isArray(sec.subs)) sec.subs = [];
             return sec;
         }
 
-        function findMatchingSub(section, type, isPending) {
-            if (!section || !Array.isArray(section.subs)) return null;
-            const typeKey = type === 'chiefs' ? 'chief' : 'safety';
-            return section.subs.find(sub => {
-                if (!sub) return false;
-                const l = String(sub.label || sub.name || '').toLowerCase().replace(/['’]/g, '');
-                const matchesType = l.includes(typeKey);
-                const hasPending = l.includes('pending');
-                return matchesType && (isPending ? hasPending : !hasPending);
-            });
+        function findMatchingSub(sec, hType, isPending) {
+            if (!sec || !Array.isArray(sec.subs)) return null;
+            return sec.subs.find(sub => {
+                const lbl = String(sub?.label || sub?.name || '').toLowerCase().replace(/['’]/g, '');
+                const matchesPending = lbl.includes('pending') === isPending;
+                const matchesType = hType === 'safety' ? lbl.includes('safety') : lbl.includes('chief');
+                return matchesPending && matchesType;
+            }) || null;
         }
 
         function syncPendingHearingsToMainBoard() {
@@ -964,37 +1000,38 @@
                 dispatcher: { chiefs: 0, safety: 0 },
                 other: { chiefs: 0, safety: 0 }
             };
-            if (!Array.isArray(state.hearings)) state.hearings = [];
-            for (const list of state.hearings) {
-                if (!list || !Array.isArray(list.cases)) continue;
+            const hearings = Array.isArray(state.hearings) ? state.hearings : [];
+            for (const list of hearings) {
+                if (!list) continue;
                 const hType = normalizeHearingType(list.type);
-                for (const c of list.cases) {
+                const cases = Array.isArray(list.cases) ? list.cases : [];
+                for (const c of cases) {
                     const role = classifyHearingRole(getHearingCaseName(c));
                     counts[role][hType] = (counts[role][hType] || 0) + 1;
                 }
             }
+            const sections = Array.isArray(state.sections) ? state.sections : [];
+            for (const sec of sections) {
+                if (!sec || !Array.isArray(sec.subs)) continue;
+                const t = String(sec.title || sec.name || '').trim().toLowerCase();
+                const roleKey = t === 'patrol officers' ? 'patrol' : (t === 'radio' ? 'dispatcher' : (t === 'other' ? 'other' : null));
+                if (!roleKey) continue;
+                for (const hType of ['chiefs', 'safety']) {
+                    const sub = findMatchingSub(sec, hType, true);
+                    if (sub) sub.value = counts[roleKey][hType] || 0;
+                }
+            }
+        }
 
-            const patrolSec = findOrCreateSection('Patrol Officers');
-            const radioSec = findOrCreateSection('Radio');
-
-            const applyCount = (sec, type, val) => {
-                const sub = findMatchingSub(sec, type, true);
-                if (sub) sub.value = val;
-            };
-
-            applyCount(patrolSec, 'chiefs', counts.patrol.chiefs);
-            applyCount(patrolSec, 'safety', counts.patrol.safety);
-            applyCount(radioSec, 'chiefs', counts.dispatcher.chiefs);
-            applyCount(radioSec, 'safety', counts.dispatcher.safety);
-
-            if (counts.other.chiefs > 0 || counts.other.safety > 0) {
-                const otherSec = findOrCreateSection('Other');
-                let pc = findMatchingSub(otherSec, 'chiefs', true);
-                if (!pc) { pc = { id: 'sub_other_pc', label: "Pending Chief's Hearings", value: 0 }; otherSec.subs.push(pc); }
-                pc.value = counts.other.chiefs;
-                let ps = findMatchingSub(otherSec, 'safety', true);
-                if (!ps) { ps = { id: 'sub_other_ps', label: "Pending Safety Director's Hearings", value: 0 }; otherSec.subs.push(ps); }
-                ps.value = counts.other.safety;
+        // ===== RENDERERS =====
+        function render() {
+            syncPendingHearingsToMainBoard();
+            renderMainBoard();
+            if (currentView === 'hearings') renderHearings();
+            if (currentView === 'details') renderDetails();
+            updateLastUpdatedBadge();
+            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
             }
         }
 
@@ -1087,12 +1124,8 @@
             renderMainBoard();
             if (currentView === 'hearings') renderHearings();
             if (currentView === 'details') renderDetails();
-            lucide.createIcons();
-        }
-
-        function persistState() {
-            if (typeof window._saveStateFn === 'function') {
-                window._saveStateFn(state);
+            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
             }
         }
 
@@ -2430,7 +2463,6 @@ function resetMainBoardToZero() {
             }
             updateClock();
             setInterval(updateClock, 1000);
-            pruneExpiredHearings();
             pruneExpiredPermanentDetails();
             updateRoleUI();
             applyCurrentView();
@@ -2441,6 +2473,7 @@ function resetMainBoardToZero() {
 
             // Auto-tally hearings at 12:00 PM & clear completed permanent details
             setInterval(() => {
+                if (isDakboardMode) return;
                 const h = pruneExpiredHearings();
                 const d = pruneExpiredPermanentDetails();
                 if (h || d) render();
