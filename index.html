@@ -696,7 +696,13 @@
             };
 
             const setPendingSub = (sec, subName, value, subColor) => {
-                let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
+                const isChief = /chief/i.test(subName);
+                const isSafety = /safety/i.test(subName);
+                let sub = sec.subsections.find(x => {
+                    const n = String(x.name || '').toLowerCase();
+                    if (!n.includes('pending')) return false;
+                    return (isChief && n.includes('chief')) || (isSafety && n.includes('safety'));
+                });
                 if (!sub) {
                     sub = {
                         id: 'sub_pending_' + Math.random().toString(36).slice(2, 8),
@@ -766,7 +772,13 @@
             };
 
             const ensureSubInSection = (sec, subName, subColor) => {
-                let sub = sec.subsections.find(x => (x.name || '').toLowerCase() === subName.toLowerCase());
+                const isChief = /chief/i.test(subName);
+                const isSafety = /safety/i.test(subName);
+                let sub = sec.subsections.find(x => {
+                    const n = String(x.name || '').toLowerCase();
+                    if (n.includes('pending')) return false;
+                    return (isChief && n.includes('chief')) || (isSafety && n.includes('safety'));
+                });
                 if (!sub) {
                     sub = {
                         id: 'sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
