@@ -204,27 +204,6 @@
             width: 7rem !important;
             line-height: 1.1 !important;
         }
-        body.dakboard-mode #hearingsView h2,
-        // Smooth DAKboard Auto-Scroll (brisk pace, shorter pause at bottom)
-        function startDakboardAutoScroll() {
-            if (!isDakboardMode || autoScrollTimer) return;
-            let direction = 1;
-            let pauseUntil = Date.now() + 2500;
-            const stepPx = 2;
-            autoScrollTimer = setInterval(() => {
-                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                if (maxScroll <= 10) return;
-                if (Date.now() < pauseUntil) return;
-                window.scrollBy(0, stepPx * direction);
-                if (direction === 1 && window.scrollY >= maxScroll - 2) {
-                    direction = -1;
-                    pauseUntil = Date.now() + 1000;
-                } else if (direction === -1 && window.scrollY <= 2) {
-                    direction = 1;
-                    pauseUntil = Date.now() + 2500;
-                }
-            }, 22);
-        }
         body.dakboard-mode #hearingsDynamicList {
             grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)) !important;
             gap: 2rem !important;
@@ -507,6 +486,13 @@
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Detail Assignment</label>
                         <input id="detailToInput" type="text" autocomplete="off" placeholder="e.g., Homicide Unit" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Selection Basis</label>
+                        <select id="detailBasisSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="Management">Management</option>
+                            <option value="Seniority">Seniority</option>
+                        </select>
                     </div>
                 </div>
                 <div>
@@ -1652,6 +1638,33 @@ function runPulseBoardAutomation() {
             return { elapsed, remaining, endDateFormatted };
         }
 
+        // Auto-format "First Last #1234" into "Last, First #1234" (keeps existing "Last, First ..." as-is)
+        function formatDetailName(raw) {
+            const s = String(raw || '').trim().replace(/\s+/g, ' ');
+            if (!s || s.includes(',')) return s;
+            const parts = s.split(' ');
+            const trailing = [];
+            while (parts.length > 0 && /^(#\S+|\(.*\))$/.test(parts[parts.length - 1])) {
+                trailing.unshift(parts.pop());
+            }
+            if (parts.length < 2) return s;
+            const last = parts.pop();
+            const first = parts.join(' ');
+            return `${last}, ${first}${trailing.length ? ' ' + trailing.join(' ') : ''}`;
+        }
+
+        // Extract last name for alphabetical sorting ("Last, First #1234" -> "Last", "First Last #1234" -> "Last")
+        function getLastNameSortKey(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (s.includes(',')) return s.split(',')[0].trim();
+            const parts = s.split(/\s+/);
+            while (parts.length > 1 && /^(#\S+|\(.*\))$/.test(parts[parts.length - 1])) {
+                parts.pop();
+            }
+            return parts[parts.length - 1] || s;
+        }
+
         function renderMainBoard() {
             const grid = document.getElementById('sectionsGrid');
             const emptyState = document.getElementById('emptyState');
@@ -2583,7 +2596,13 @@ function runPulseBoardAutomation() {
             let pageNum = 1;
             let y = drawHeader(pageNum);
             const details = Array.isArray(state.details) ? [...state.details] : [];
-            details.sort((a, b) => String(a?.startDate || '9999-12-31').localeCompare(String(b?.startDate || '9999-12-31')));
+            details.sort((a, b) => {
+                const da = String(a?.startDate || '9999-12-31');
+                const db = String(b?.startDate || '9999-12-31');
+                const dateCmp = da.localeCompare(db);
+                if (dateCmp !== 0) return dateCmp;
+                return getLastNameSortKey(a?.name).localeCompare(getLastNameSortKey(b?.name), undefined, { sensitivity: 'base' });
+            });
 
             details.forEach(item => {
                 const cardH = item.notes ? 23 : 18.5;
@@ -2607,7 +2626,7 @@ function runPulseBoardAutomation() {
                 doc.setFont(undefined, 'normal');
                 doc.setTextColor(51, 65, 85);
                 const route = (item.from || item.to) ? `${item.from || '-'} -> ${item.to || '-'}` : '';
-                const meta = [route, item.dn ? `DN: ${item.dn}` : '', `Start: ${formatDateMMDDYYYY(item.startDate) || '-'}`, `Ends: ${m.endDateFormatted}`].filter(Boolean).join('  |  ');
+                const meta = [route, item.basis ? `${item.basis}` : '', item.dn ? `DN: ${item.dn}` : '', `Start: ${formatDateMMDDYYYY(item.startDate) || '-'}`, `Ends: ${m.endDateFormatted}`].filter(Boolean).join('  |  ');
                 doc.text(meta, margin + 4, y + 11.8);
                 if (item.notes) {
                     doc.setFontSize(8);
@@ -2641,9 +2660,11 @@ function runPulseBoardAutomation() {
         function addDetailItem(e) {
             e.preventDefault();
             if (!requireAdmin()) return;
-            const name = (document.getElementById('detailNameInput')?.value || '').trim();
+            const rawName = (document.getElementById('detailNameInput')?.value || '').trim();
+            const name = formatDetailName(rawName);
             const startDate = document.getElementById('detailStartDateInput')?.value || '';
             const assignmentType = document.getElementById('detailTypeSelect')?.value || 'temporary';
+            const basis = document.getElementById('detailBasisSelect')?.value || 'Management';
             const dn = (document.getElementById('detailDnInput')?.value || '').trim();
             const from = (document.getElementById('detailFromInput')?.value || '').trim();
             const to = (document.getElementById('detailToInput')?.value || '').trim();
@@ -2659,6 +2680,7 @@ function runPulseBoardAutomation() {
                 name,
                 startDate,
                 assignmentType,
+                basis,
                 dn,
                 from,
                 to,
@@ -2668,7 +2690,7 @@ function runPulseBoardAutomation() {
             });
 
             e.target.reset();
-            logAudit('Added detail entry', `${name} (${from} → ${to})`);
+            logAudit('Added detail entry', `${name} (${from} → ${to}, ${basis})`);
             persistState();
             render();
             showToast(`Added ${name} to Detail Tracker`);
@@ -2700,7 +2722,9 @@ function runPulseBoardAutomation() {
             details.sort((a, b) => {
                 const da = a && a.startDate ? String(a.startDate) : '9999-12-31';
                 const db = b && b.startDate ? String(b.startDate) : '9999-12-31';
-                return da.localeCompare(db);
+                const dateCmp = da.localeCompare(db);
+                if (dateCmp !== 0) return dateCmp;
+                return getLastNameSortKey(a?.name).localeCompare(getLastNameSortKey(b?.name), undefined, { sensitivity: 'base' });
             });
             const isEditable = currentRole !== 'locked' && !isDakboardMode;
             container.innerHTML = details.map(item => {
@@ -2713,11 +2737,15 @@ function runPulseBoardAutomation() {
                 const isOver = m.elapsed >= 121;
                 const daysValue = isOver ? m.elapsed : m.remaining;
                 const daysLabel = isOver ? 'DAYS OVER' : (m.remaining === 1 ? 'DAY LEFT' : 'DAYS LEFT');
+                const basisBadgeClass = String(item.basis || '').toLowerCase() === 'seniority'
+                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
                 return `
                     <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
                         <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="text-lg font-extrabold tracking-tight">${escapeHtml(item.name || '')}</h3>
+                                ${item.basis ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${basisBadgeClass}">${escapeHtml(item.basis)}</span>` : ''}
                                 ${isEditable ? `
                                     <button type="button" onclick="deleteDetailItem('${escapeHtml(item.id)}')"
                                         class="ml-1 p-1 rounded-lg text-rose-600 hover:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-900/40 transition"
@@ -2846,13 +2874,30 @@ function runPulseBoardAutomation() {
                 }
 
                 window._saveStateFn = async (nextState) => {
-                    if (!auth.currentUser) return;
                     try {
                         setSyncStatus('syncing');
                         const payload = JSON.parse(JSON.stringify(nextState));
                         payload.updatedAt = new Date().toISOString();
-                        await setDoc(stateDocRef, payload, { merge: true });
-                        setSyncStatus('online');
+                        if (auth.currentUser) {
+                            await setDoc(stateDocRef, payload, { merge: true });
+                            setSyncStatus('online');
+                        } else {
+                            // Retry anonymous auth once before reporting offline
+                            try {
+                                await signInAnonymously(auth);
+                                await setDoc(stateDocRef, payload, { merge: true });
+                                setSyncStatus('online');
+                            } catch (retryErr) {
+                                console.warn('Auth retry failed during save:', retryErr);
+                                setSyncStatus('offline');
+                                const banner = document.getElementById('firestoreStatusBanner');
+                                const text = document.getElementById('firestoreStatusText');
+                                if (banner && text) {
+                                    text.textContent = `Save blocked (not signed in to Firebase): ${retryErr.message || retryErr}`;
+                                    banner.classList.remove('hidden');
+                                }
+                            }
+                        }
                     } catch (err) {
                         console.error('Firestore save error:', err);
                         setSyncStatus('offline');
@@ -2892,12 +2937,10 @@ function runPulseBoardAutomation() {
                     },
                     async (err) => {
                         console.error('Firestore listener error:', err);
-                        if (isDakboardMode) {
-                            const ok = await fetchLiveRestState();
-                            if (ok) {
-                                setInterval(fetchLiveRestState, 30000);
-                                return;
-                            }
+                        const ok = await fetchLiveRestState();
+                        if (ok) {
+                            setInterval(fetchLiveRestState, 30000);
+                            return;
                         }
                         setSyncStatus('offline');
                         const banner = document.getElementById('firestoreStatusBanner');
