@@ -116,38 +116,20 @@
         }
         body.dakboard-mode #mainDakboardBar .last-updated,
         body.dakboard-mode #hearingsDakboardLastUpdated {
-        // Smooth DAKboard Auto-Scroll (brisk readable pace, pauses at top & bottom)
-        function startDakboardAutoScroll() {
-            if (!isDakboardMode || autoScrollTimer) return;
-            let direction = 1;
-            let pauseUntil = Date.now() + 2500;
-            const stepPx = 2;
-            autoScrollTimer = setInterval(() => {
-                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-                if (maxScroll <= 10) return;
-                if (Date.now() < pauseUntil) return;
-                window.scrollBy(0, stepPx * direction);
-                if (direction === 1 && window.scrollY >= maxScroll - 2) {
-                    direction = -1;
-                    pauseUntil = Date.now() + 2500;
-                } else if (direction === -1 && window.scrollY <= 2) {
-                    direction = 1;
-                    pauseUntil = Date.now() + 2500;
-                }
-            }, 22);
+            font-size: 1.15rem !important;
+            padding: 0.35rem 0.9rem !important;
         }
         body.dakboard-mode #hearingsDakboardBar {
-        function formatRecentUpdate(item, alwaysShow = false) {
-            if (!item || !item.lastUpdatedBy || !item.lastUpdatedAt) return '';
-            const d = new Date(item.lastUpdatedAt);
-            if (isNaN(d.getTime())) return '';
-            if (!alwaysShow) {
-                const age = Date.now() - d.getTime();
-                if (age > TWO_HOURS_MS) return '';
-            }
-            const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-            const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            return `<div class="edit-only text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Modified by ${escapeHtml(item.lastUpdatedBy)} on ${dateStr} at ${timeStr}</div>`;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            z-index: 40 !important;
+            padding: 0.75rem 1.25rem !important;
+            background: rgba(15, 23, 42, 0.55) !important;
+            backdrop-filter: blur(18px) !important;
+            -webkit-backdrop-filter: blur(18px) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
         }
         html:not(.dark) body.dakboard-mode #hearingsDakboardBar {
             background: rgba(255, 255, 255, 0.55) !important;
@@ -166,14 +148,14 @@
             top: 4.75rem !important;
         }
         body.dakboard-mode #sectionsGrid {
-            grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)) !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             gap: 2.25rem !important;
         }
         body.dakboard-mode #sectionsGrid section {
             border-radius: 1.75rem !important;
         }
         body.dakboard-mode #sectionsGrid section h2 {
-            font-size: 2.15rem !important;
+            font-size: 2.5rem !important;
             line-height: 1.2 !important;
         }
         body.dakboard-mode #sectionsGrid section .px-5.py-3\.5 {
@@ -183,21 +165,38 @@
             padding: 1.5rem 1.75rem !important;
         }
         body.dakboard-mode #sectionsGrid section .p-2\.5 {
-            padding: 1rem 1.25rem !important;
+            padding: 1.15rem 1.4rem !important;
         }
         body.dakboard-mode #sectionsGrid section .text-sm {
-            font-size: 1.65rem !important;
+            font-size: 1.95rem !important;
             line-height: 1.35 !important;
             font-weight: 700 !important;
         }
         body.dakboard-mode #sectionsGrid section input[type="number"] {
-            font-size: 2.6rem !important;
-            width: 6rem !important;
+            font-size: 3.1rem !important;
+            width: 7rem !important;
             line-height: 1.1 !important;
         }
         body.dakboard-mode #hearingsView h2,
-        body.dakboard-mode #detailsView h2 {
-            font-size: 2.25rem !important;
+        // Smooth DAKboard Auto-Scroll (brisk pace, shorter pause at bottom)
+        function startDakboardAutoScroll() {
+            if (!isDakboardMode || autoScrollTimer) return;
+            let direction = 1;
+            let pauseUntil = Date.now() + 2500;
+            const stepPx = 2;
+            autoScrollTimer = setInterval(() => {
+                const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                if (maxScroll <= 10) return;
+                if (Date.now() < pauseUntil) return;
+                window.scrollBy(0, stepPx * direction);
+                if (direction === 1 && window.scrollY >= maxScroll - 2) {
+                    direction = -1;
+                    pauseUntil = Date.now() + 1000;
+                } else if (direction === -1 && window.scrollY <= 2) {
+                    direction = 1;
+                    pauseUntil = Date.now() + 2500;
+                }
+            }, 22);
         }
         body.dakboard-mode #hearingsDynamicList {
             grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)) !important;
