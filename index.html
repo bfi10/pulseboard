@@ -115,9 +115,36 @@
             z-index: 40 !important;
         }
         body.dakboard-mode #mainDakboardBar .last-updated,
-        body.dakboard-mode #hearingsDakboardLastUpdated {
-            font-size: 1.15rem !important;
-            padding: 0.35rem 0.9rem !important;
+        body.dakboard-mode #hearingsDakboardLastUpdated,
+        body.dakboard-mode #detailsDakboardLastUpdated {
+            font-size: 1.35rem !important;
+            padding: 0.45rem 1.1rem !important;
+        }
+        body.dakboard-mode #hearingsDakboardBar,
+        body.dakboard-mode #detailsDakboardBar {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            z-index: 40 !important;
+            padding: 0.85rem 1.5rem !important;
+            background: rgba(15, 23, 42, 0.55) !important;
+            backdrop-filter: blur(18px) !important;
+            -webkit-backdrop-filter: blur(18px) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+        }
+        html:not(.dark) body.dakboard-mode #hearingsDakboardBar,
+        html:not(.dark) body.dakboard-mode #detailsDakboardBar {
+            background: rgba(255, 255, 255, 0.55) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.5) !important;
+        }
+        body.dakboard-mode #detailsDakboardBar h2 {
+            font-size: 2.5rem !important;
+            line-height: 1.15 !important;
+        }
+        body.dakboard-mode #detailsDakboardBar .cppa-logo {
+            width: 3.5rem !important;
+            height: 3.5rem !important;
         }
         body.dakboard-mode #hearingsDakboardBar {
             position: fixed !important;
@@ -431,15 +458,15 @@
 
         <!-- 3. DETAIL TRACKER VIEW -->
         <div id="detailsView" class="hidden space-y-6">
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="detailsDakboardBar" class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-3">
-                    <i data-lucide="clipboard-list" class="w-5 h-5 text-teal-500"></i>
-                    <h2 class="text-xl font-extrabold tracking-tight">Detail Tracker</h2>
-                    <span id="detailsDakboardLastUpdated" class="last-updated hidden px-3 py-1 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/20 text-white text-xs font-bold">
-                        Last Updated: —
-                    </span>
+                    <img src="33d4063b-f617-43c4-b140-6ffe3de86046_20250910_121749_0000.png" alt="CPPA Logo" class="cppa-logo w-10 h-10 object-contain shrink-0" onerror="this.onerror=null; this.style.display='none';" />
+                    <h2 class="text-xl font-extrabold tracking-tight">Detail Tracking</h2>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <span id="detailsDakboardLastUpdated" class="last-updated hidden px-4 py-1.5 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/25 text-white text-sm sm:text-base font-extrabold shrink-0">
+                    Last Updated: —
+                </span>
+                <div class="dakboard-hide flex flex-wrap items-center gap-2">
                     <button type="button" onclick="exportDetailsPDF()" class="admin-only inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold shadow-sm transition">
                         <i data-lucide="printer" class="w-4 h-4"></i>
                         Print Detail PDF
@@ -2661,7 +2688,11 @@ function runPulseBoardAutomation() {
         function renderDetails() {
             const container = document.getElementById('detailsDynamicList');
             if (!container) return;
-            const details = Array.isArray(state.details) ? [...state.details] : [];
+            const todayIso = getTodayIso();
+            let details = Array.isArray(state.details) ? [...state.details] : [];
+            if (isDakboardMode) {
+                details = details.filter(item => !item || !item.startDate || String(item.startDate) <= todayIso);
+            }
             if (!details.length) {
                 container.innerHTML = `<div class="text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No active detail assignments.</div>`;
                 return;
