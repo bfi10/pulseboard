@@ -1049,6 +1049,11 @@ const API_KEY = 'AIzaSyDyynFMCshi7NfsfYP3ChXZEOMVyTToLaw';
 const DOC_URL = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/pulseboard/main_state?key=' + API_KEY;
 const RECIPIENTS = '${emails.replace(/'/g, "\\'")}';
 
+// Compatibility wrapper in case an old trigger still calls sendPdfReport
+function sendPdfReport() {
+  return runPulseBoardAutomation();
+}
+
 function runPulseBoardAutomation() {
   const now = new Date();
   const month = now.getMonth() + 1;
