@@ -1054,6 +1054,95 @@ function sendPdfReport() {
   return runPulseBoardAutomation();
 }
 
+function escapeHtml_(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Builds a printer-friendly 3-column DAKboard HTML report matching the Main Board PDF export
+function buildMainBoardPdfBlob_(doc, titleLabel, filePrefix) {
+  const now = new Date();
+  const updatedRaw = doc.fields?.updatedAt?.stringValue || '';
+  let lastUpdated = 'N/A';
+  if (updatedRaw) {
+    const d = new Date(updatedRaw);
+    lastUpdated = isNaN(d.getTime()) ? updatedRaw : d.toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+    });
+  }
+
+  const sectionsRaw = doc.fields?.sections?.arrayValue?.values || [];
+  const cardsHtml = sectionsRaw.map(secVal => {
+    const secFields = secVal.mapValue?.fields || {};
+    const secTitle = secFields.title?.stringValue || secFields.name?.stringValue || 'Section';
+    const subsRaw = secFields.subs?.arrayValue?.values || [];
+    const rowsHtml = subsRaw.length
+      ? subsRaw.map((subVal, idx) => {
+          const sf = subVal.mapValue?.fields || {};
+          const lbl = sf.label?.stringValue || sf.name?.stringValue || '';
+          const num = sf.value?.integerValue ?? sf.value?.doubleValue ?? 0;
+          const borderTop = idx > 0 ? 'border-top:1px solid #e2e8f0;' : '';
+          return '<tr>' +
+            '<td style="padding:7px 10px;font-size:11px;color:#1e293b;' + borderTop + '">' + escapeHtml_(lbl) + '</td>' +
+            '<td style="padding:7px 10px;font-size:14px;font-weight:700;color:#0f172a;text-align:right;white-space:nowrap;' + borderTop + '">' + escapeHtml_(num) + '</td>' +
+          '</tr>';
+        }).join('')
+      : '<tr><td colspan="2" style="padding:8px 10px;font-size:11px;font-style:italic;color:#64748b;">No subsections</td></tr>';
+
+    return '<div class="card">' +
+      '<div class="card-header">' + escapeHtml_(secTitle) + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;">' + rowsHtml + '</table>' +
+    '</div>';
+  });
+
+  // Arrange cards into a 3-column table grid (reliable in Google Apps Script PDF renderer)
+  let gridRows = '';
+  for (let i = 0; i < cardsHtml.length; i += 3) {
+    gridRows += '<tr>';
+    for (let c = 0; c < 3; c++) {
+      gridRows += '<td style="width:33.33%;vertical-align:top;padding:0 6px 12px 6px;">' + (cardsHtml[i + c] || '') + '</td>';
+    }
+    gridRows += '</tr>';
+  }
+
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+    '@page { size: letter landscape; margin: 10mm; }' +
+    'body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 0; background: #ffffff; }' +
+    '.header { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; margin: 0 6px 12px 6px; }' +
+    '.card { border: 1px solid #94a3b8; border-radius: 6px; overflow: hidden; background: #ffffff; page-break-inside: avoid; }' +
+    '.card-header { background: #e2e8f0; border-bottom: 1px solid #cbd5e1; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #0f172a; }' +
+  '</style></head><body>' +
+    '<div class="header">' +
+      '<table style="width:100%;border-collapse:collapse;"><tr>' +
+        '<td style="font-size:16px;font-weight:700;color:#0f172a;">PulseBoard - ' + escapeHtml_(titleLabel) + '</td>' +
+        '<td style="font-size:9.5px;color:#475569;text-align:right;">Last Updated: ' + escapeHtml_(lastUpdated) + ' &nbsp;|&nbsp; Printed: ' + escapeHtml_(now.toLocaleString()) + '</td>' +
+      '</tr></table>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">' + (gridRows || '<tr><td style="padding:12px;color:#64748b;">No Main Board sections found.</td></tr>') + '</table>' +
+  '</body></html>';
+
+  const dateTag = now.toISOString().slice(0, 10);
+  return Utilities.newBlob(html, 'text/html', filePrefix + '.html')
+    .getAs('application/pdf')
+    .setName(filePrefix + '_' + dateTag + '.pdf');
+}
+
+// Run this manually once in script.google.com to authorize email & verify delivery
+function testSendEmail() {
+  const res = UrlFetchApp.fetch(DOC_URL);
+  const doc = JSON.parse(res.getContentText());
+  const blob = buildMainBoardPdfBlob_(doc, 'Main Dashboard (TEST)', 'PulseBoard_Main_TEST');
+  MailApp.sendEmail({
+    to: RECIPIENTS,
+    subject: 'PulseBoard Main Dashboard (Test Report)',
+    body: 'Test email succeeded! Attached is a printer-friendly PDF matching the Main Board export. Scheduled reports arrive on the 2nd & 3rd Wednesday and Dec 31.',
+    attachments: [blob]
+  });
+}
+
 function runPulseBoardAutomation() {
   const now = new Date();
   const month = now.getMonth() + 1;
@@ -1070,12 +1159,16 @@ function runPulseBoardAutomation() {
   const res = UrlFetchApp.fetch(DOC_URL);
   const doc = JSON.parse(res.getContentText());
 
-  // Email PDF report BEFORE any reset
+  // Email formatted Main Board PDF report BEFORE any reset
   if (is2ndOr3rdWed || isDec31) {
-    const label = isDec31 ? 'Year-End Report (Dec 31)' : 'Scheduled Report';
-    const html = '<h2>PulseBoard ' + label + '</h2><p>Generated: ' + now.toLocaleString() + '</p><pre>' + JSON.stringify(doc.fields?.sections || {}, null, 2) + '</pre>';
-    const blob = Utilities.newBlob(html, 'text/html', 'PulseBoard.html').getAs('application/pdf').setName('PulseBoard_' + now.toISOString().slice(0, 10) + '.pdf');
-    MailApp.sendEmail({ to: RECIPIENTS, subject: 'PulseBoard ' + label, body: 'Attached is the latest PulseBoard PDF report.', attachments: [blob] });
+    const label = isDec31 ? 'Main Dashboard - Year-End Report (Dec 31)' : 'Main Dashboard';
+    const blob = buildMainBoardPdfBlob_(doc, label, 'PulseBoard_Main');
+    MailApp.sendEmail({
+      to: RECIPIENTS,
+      subject: 'PulseBoard ' + label,
+      body: 'Attached is the latest PulseBoard Main Board PDF report.',
+      attachments: [blob]
+    });
   }
 
   // Jan 1: Reset all Main Board subsection counts to 0 (after Dec 31 report has been emailed)
