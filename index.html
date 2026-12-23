@@ -99,8 +99,17 @@
         body.dakboard-mode #mainDakboardBar {
             display: flex !important;
         }
+        body.dakboard-mode #mainDakboardBar.hidden {
+            display: none !important;
+        }
         body.dakboard-mode main {
             padding-top: 5.5rem !important;
+        }
+        body.dakboard-mode #mainDakboardBar .last-updated,
+        body.dakboard-mode #hearingsDakboardLastUpdated {
+            font-size: 1.15rem !important;
+            padding: 0.45rem 1rem !important;
+            letter-spacing: 0.01em;
         }
         body.dakboard-mode #hearingsDakboardBar {
             position: fixed !important;
@@ -345,9 +354,9 @@
         <div id="hearingsView" class="hidden space-y-6">
             <div id="hearingsDakboardBar" class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-3">
-                    <h2 class="text-xl font-extrabold tracking-tight">PulseBoard Hearings Board</h2>
+                    <h2 class="text-xl font-extrabold tracking-tight">PulseBoard Hearings</h2>
                 </div>
-                <span id="hearingsDakboardLastUpdated" class="last-updated hidden px-3 py-1 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/20 text-white text-xs font-bold shrink-0">
+                <span id="hearingsDakboardLastUpdated" class="last-updated hidden px-4 py-1.5 rounded-full bg-slate-900/60 dark:bg-slate-900/70 backdrop-blur border border-white/25 text-white text-sm sm:text-base font-extrabold shrink-0">
                     Last Updated: —
                 </span>
                 <div class="dakboard-hide flex flex-wrap items-center gap-2">
@@ -1503,7 +1512,7 @@ function runPulseBoardAutomation() {
             grid.innerHTML = sections.map(sec => {
                 const subs = Array.isArray(sec.subs) ? sec.subs : [];
                 const secTitleLower = String(sec.title || sec.name || '').trim().toLowerCase();
-                const isLinkableSec = secTitleLower === 'radio' || /patrol.*staffing/i.test(secTitleLower);
+                const isLinkableSec = /radio.*staffing/i.test(secTitleLower) || /patrol.*staffing/i.test(secTitleLower);
                 return `
                     <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
                         class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
