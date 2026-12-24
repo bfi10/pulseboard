@@ -489,6 +489,7 @@
                         <select id="detailTypeSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
                             <option value="temporary">Temporary Detail</option>
                             <option value="permanent">Permanent Assignment</option>
+                            <option value="inner_district">Inner District</option>
                         </select>
                     </div>
                     <div>
@@ -1655,13 +1656,15 @@ function runPulseBoardAutomation() {
             const details = Array.isArray(state.details) ? state.details : [];
             let tempCount = 0;
             let permCount = 0;
+            let innerDistrictCount = 0;
             for (const item of details) {
                 if (!item) continue;
                 const t = String(item.assignmentType || 'temporary').toLowerCase();
                 if (t === 'permanent') permCount++;
+                else if (t === 'inner_district') innerDistrictCount++;
                 else tempCount++;
             }
-            const totalDetails = tempCount + permCount;
+            const totalDetails = tempCount + permCount + innerDistrictCount;
 
             if (!Array.isArray(state.sections)) state.sections = [];
             let sec = state.sections.find(s => {
@@ -1687,6 +1690,7 @@ function runPulseBoardAutomation() {
 
             upsertSub('sub_po_temp_details', 'Temporary Details', tempCount);
             upsertSub('sub_po_perm_assignments', 'Permanent Assignments', permCount);
+            upsertSub('sub_po_inner_district', 'Inner District', innerDistrictCount);
             upsertSub('sub_po_total_details', 'Details', totalDetails);
         }
 
@@ -1749,19 +1753,24 @@ function runPulseBoardAutomation() {
             return { elapsed, remaining, endDateFormatted };
         }
 
-        // Auto-format "First Last #1234" into "Last, First #1234" (keeps existing "Last, First ..." as-is)
+        // Auto-format "First Last #1234" or "#1234 First Last" into "Last, First #1234" (keeps existing "Last, First ..." as-is)
         function formatDetailName(raw) {
             const s = String(raw || '').trim().replace(/\s+/g, ' ');
             if (!s || s.includes(',')) return s;
             const parts = s.split(' ');
+            const leading = [];
+            while (parts.length > 0 && /^#\S+$/.test(parts[0])) {
+                leading.push(parts.shift());
+            }
             const trailing = [];
             while (parts.length > 0 && /^(#\S+|\(.*\))$/.test(parts[parts.length - 1])) {
                 trailing.unshift(parts.pop());
             }
+            const suffix = [...leading, ...trailing];
             if (parts.length < 2) return s;
             const last = parts.pop();
             const first = parts.join(' ');
-            return `${last}, ${first}${trailing.length ? ' ' + trailing.join(' ') : ''}`;
+            return `${last}, ${first}${suffix.length ? ' ' + suffix.join(' ') : ''}`;
         }
 
         // Extract last name for alphabetical sorting ("Last, First #1234" -> "Last", "First Last #1234" -> "Last")
@@ -1817,6 +1826,7 @@ function runPulseBoardAutomation() {
                                 const isAutoSynced = subLabelLower.includes('pending')
                                     || subLabelLower === 'temporary details'
                                     || subLabelLower === 'permanent assignments'
+                                    || subLabelLower === 'inner district'
                                     || subLabelLower === 'details'
                                     || subLabelLower === 'arbitration';
                                 const linkOp = sub.linkOp || 'none';
