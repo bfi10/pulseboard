@@ -319,6 +319,10 @@
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Reset Zero</span>
                 </button>
+                <button onclick="restoreFromDec18Pdf()" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 dark:bg-sky-900/30 dark:hover:bg-sky-900/50 dark:text-sky-300 text-xs sm:text-sm font-semibold transition" title="Restore Main Board numbers from Dec 18, 2026 PDF">
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Restore Dec 18</span>
+                </button>
                 <button onclick="copyDakboardLink('main')" class="edit-only dakboard-hide inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition" title="Copy Public Main Board DAKboard Link">
                     <i data-lucide="link-2" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Main Link</span>
@@ -1352,13 +1356,69 @@ function runPulseBoardAutomation() {
             showToast('All Main Board totals reset to 0');
         }
 
-        // ===== SECTIONS & SUBSECTIONS MODALS =====
-        function openAddSectionModal() {
+        // Restores the Main Board sections, counts, and linked rules from Pulseboard_2026-12-18_13-03-47.pdf
+        function restoreFromDec18Pdf() {
             if (!requireAdmin()) return;
-            const input = document.getElementById('newSectionTitle');
-            if (input) input.value = '';
-            document.getElementById('sectionModal').classList.remove('hidden');
-            setTimeout(() => input?.focus(), 50);
+            const nowIso = new Date().toISOString();
+            const mk = (id, label, value, linkOp = 'none', linkTargetId = '') => ({
+                id, label, value, linkOp, linkTargetId,
+                lastUpdatedBy: currentUser,
+                lastUpdatedAt: nowIso
+            });
+
+            state.sections = [
+                {
+                    id: 'sec_patrol',
+                    title: 'Patrol Officers',
+                    subs: [
+                        mk('sub_po_safety', 'Safety Director Hearings', 25),
+                        mk('sub_po_chiefs', "Chief's Hearings", 106),
+                        mk('sub_po_ia_interviews', 'Internal Affairs Interviews', 270),
+                        mk('sub_po_ops_interviews', 'OPS Interviews', 100),
+                        mk('sub_po_grievances', 'Grievances', 64),
+                        mk('sub_po_pending_chiefs', "Pending Chief's Hearings", 15),
+                        mk('sub_po_pending_safety', "Pending Safety Director's Hearings", 0),
+                        mk('sub_po_arbitration', 'Arbitration', Array.isArray(state.arbitration) ? state.arbitration.length : 0)
+                    ]
+                },
+                {
+                    id: 'sec_patrol_staffing',
+                    title: 'Patrol Officer Staffing',
+                    subs: [
+                        mk('sub_ps_departures', 'Departures (returns are subtracted)', 76),
+                        mk('sub_ps_returns', 'Returns', 3, 'sub', 'sub_ps_departures'),
+                        mk('sub_ps_pension', 'Pension', 48, 'add', 'sub_ps_departures'),
+                        mk('sub_ps_resignation', 'Resignation', 17, 'add', 'sub_ps_departures'),
+                        mk('sub_ps_terminations', 'Terminations', 13, 'add', 'sub_ps_departures'),
+                        mk('sub_ps_medical', 'Medical', 1, 'add', 'sub_ps_departures')
+                    ]
+                },
+                {
+                    id: 'sec_radio',
+                    title: 'Radio',
+                    subs: [
+                        mk('sub_ccs_safety', 'Safety Director Hearings', 5),
+                        mk('sub_ccs_chiefs', "Chief's Hearings", 32),
+                        mk('sub_ccs_pending_chiefs', "Pending Chief's Hearings", 3),
+                        mk('sub_ccs_pending_safety', "Pending Safety Director's Hearings", 0)
+                    ]
+                },
+                {
+                    id: 'sec_radio_staffing',
+                    title: 'Radio Staffing',
+                    subs: [
+                        mk('sub_rs_departures', 'Departures (returns are subtracted)', 8),
+                        mk('sub_rs_returns', 'Returns', 1, 'sub', 'sub_rs_departures'),
+                        mk('sub_rs_resignations', 'Resignations', 7, 'add', 'sub_rs_departures'),
+                        mk('sub_rs_terminations', 'Terminations', 2, 'add', 'sub_rs_departures')
+                    ]
+                }
+            ];
+
+            logAudit('Restored from Dec 18 PDF', 'Restored all Main Board sections, counts, and link rules');
+            persistState();
+            render();
+            showToast('Restored Main Board data from Dec 18 PDF and saved to Firebase!');
         }
 
         function handleAddSection(e) {
@@ -1602,320 +1662,38 @@ function runPulseBoardAutomation() {
             return 'other';
         }
 
-        function findOrCreateSection(title) {
-            if (!Array.isArray(state.sections)) state.sections = [];
-            let sec = state.sections.find(s => s && String(s.title || s.name || '').trim().toLowerCase() === title.toLowerCase());
-            if (!sec) {
-                sec = { id: 'sec_' + title.toLowerCase().replace(/\W+/g, '_'), title, subs: [] };
-                state.sections.push(sec);
-            }
-            if (!Array.isArray(sec.subs)) sec.subs = [];
-            return sec;
+        // Clean pasted hearing names to "LAST, FIRST xx #xxxx (xxxx)" (strips leading numbering & extra trailing text)
+        function formatHearingName(raw) {
+            const cleaned = String(raw || '').trim().replace(/^\d+[\.\)]\s*/, '').replace(/\s+/g, ' ').trim();
+            if (!cleaned) return '';
+            const match = cleaned.match(/^([^,]+,\s*[^#(]+?(?:#\S+)(?:\s*\([^)]*\))?)/);
+            if (match) return match[1].replace(/\s+/g, ' ').trim();
+            const parenMatch = cleaned.match(/^(.+?\([^)]*\))/);
+            if (parenMatch) return parenMatch[1].replace(/\s+/g, ' ').trim();
+            return cleaned;
         }
 
-        function findMatchingSub(sec, hType, isPending) {
-            if (!sec || !Array.isArray(sec.subs)) return null;
-            return sec.subs.find(sub => {
-                const lbl = String(sub?.label || sub?.name || '').toLowerCase().replace(/['’]/g, '');
-                const matchesPending = lbl.includes('pending') === isPending;
-                const matchesType = hType === 'safety' ? lbl.includes('safety') : lbl.includes('chief');
-                return matchesPending && matchesType;
-            }) || null;
-        }
-
-        function syncPendingHearingsToMainBoard() {
-            const counts = {
-                patrol: { chiefs: 0, safety: 0 },
-                dispatcher: { chiefs: 0, safety: 0 },
-                other: { chiefs: 0, safety: 0 }
-            };
-            const hearings = Array.isArray(state.hearings) ? state.hearings : [];
-            for (const list of hearings) {
-                if (!list) continue;
-                const hType = normalizeHearingType(list.type);
-                const cases = Array.isArray(list.cases) ? list.cases : [];
-                for (const c of cases) {
-                    const role = classifyHearingRole(getHearingCaseName(c));
-                    counts[role][hType] = (counts[role][hType] || 0) + 1;
-                }
-            }
-            const sections = Array.isArray(state.sections) ? state.sections : [];
-            for (const sec of sections) {
-                if (!sec || !Array.isArray(sec.subs)) continue;
-                const t = String(sec.title || sec.name || '').trim().toLowerCase();
-                const roleKey = t === 'patrol officers' ? 'patrol' : (t === 'radio' ? 'dispatcher' : (t === 'other' ? 'other' : null));
-                if (!roleKey) continue;
-                for (const hType of ['chiefs', 'safety']) {
-                    const sub = findMatchingSub(sec, hType, true);
-                    if (sub) sub.value = counts[roleKey][hType] || 0;
-                }
-            }
-        }
-
-        function syncDetailsToMainBoard() {
-            const details = Array.isArray(state.details) ? state.details : [];
-            let tempCount = 0;
-            let permCount = 0;
-            let innerDistrictCount = 0;
-            for (const item of details) {
-                if (!item) continue;
-                const t = String(item.assignmentType || 'temporary').toLowerCase();
-                if (t === 'permanent') permCount++;
-                else if (t === 'inner_district') innerDistrictCount++;
-                else tempCount++;
-            }
-            const totalDetails = tempCount + permCount + innerDistrictCount;
-
-            if (!Array.isArray(state.sections)) state.sections = [];
-            let sec = state.sections.find(s => {
-                const title = String(s?.title || s?.name || '').trim().toLowerCase();
-                return title === 'patrol officer staffing' || title === 'patrol staffing';
-            });
-            if (!sec) {
-                sec = findOrCreateSection('Patrol Officer Staffing');
-            }
-            if (!Array.isArray(sec.subs)) sec.subs = [];
-
-            const upsertSub = (id, label, value) => {
-                let sub = sec.subs.find(x =>
-                    x && (x.id === id || String(x.label || x.name || '').trim().toLowerCase() === label.toLowerCase())
-                );
-                if (!sub) {
-                    sub = { id, label, value };
-                    sec.subs.push(sub);
-                } else {
-                    sub.value = value;
-                }
-            };
-
-            upsertSub('sub_po_temp_details', 'Temporary Details', tempCount);
-            upsertSub('sub_po_perm_assignments', 'Permanent Assignments', permCount);
-            upsertSub('sub_po_inner_district', 'Inner District', innerDistrictCount);
-            upsertSub('sub_po_total_details', 'Details', totalDetails);
-        }
-
-        function syncArbitrationToMainBoard() {
-            const count = Array.isArray(state.arbitration) ? state.arbitration.length : 0;
-            const sec = findOrCreateSection('Patrol Officers');
-            if (!Array.isArray(sec.subs)) sec.subs = [];
-            let sub = sec.subs.find(x =>
-                x && (x.id === 'sub_po_arbitration' || String(x.label || x.name || '').trim().toLowerCase() === 'arbitration')
-            );
-            if (!sub) {
-                sec.subs.push({ id: 'sub_po_arbitration', label: 'Arbitration', value: count });
-            } else {
-                sub.value = count;
-            }
-        }
-
-        // Apply delta (newVal - oldVal) to a subsection's linked target (e.g., Departures)
-        function applySubsectionLinkDelta(sec, sub, oldVal, newVal) {
-            if (!sec || !sub || !sub.linkTargetId || !sub.linkOp || sub.linkOp === 'none') return;
-            const delta = newVal - oldVal;
-            if (delta === 0) return;
-            const target = (sec.subs || []).find(x => x && String(x.id) === String(sub.linkTargetId));
-            if (!target) return;
-            const sign = sub.linkOp === 'sub' ? -1 : 1;
-            const nextTargetVal = Math.max(0, (Number(target.value) || 0) + sign * delta);
-            target.value = nextTargetVal;
-            target.lastUpdatedBy = currentUser;
-            target.lastUpdatedAt = new Date().toISOString();
-            logAudit(`Linked update: ${sec.title} • ${target.label}`, `${sub.label} ${delta > 0 ? '+' : ''}${delta} → ${target.label} set to ${nextTargetVal}`);
-        }
-
-        // ===== RENDERERS =====
-        function render() {
-            syncPendingHearingsToMainBoard();
-            syncDetailsToMainBoard();
-            syncArbitrationToMainBoard();
-            renderMainBoard();
-            if (currentView === 'hearings') renderHearings();
-            if (currentView === 'details') renderDetails();
-            if (currentView === 'arbitration') renderArbitration();
-            updateLastUpdatedBadge();
-            disableAllAutocomplete(document);
-            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
-                lucide.createIcons();
-            }
-        }
-
-        // ===== DETAIL TRACKER HELPERS =====
-        function getDetailMetrics(startDateStr) {
-            if (!startDateStr) return { elapsed: 0, remaining: 120, endDateFormatted: 'TBD' };
-            const [y, m, d] = startDateStr.split('-').map(Number);
-            const start = new Date(y, m - 1, d);
+        // Sort hearing date cards with the hearing closest to the current date first
+        function getSortedHearingsByClosestDate(list) {
+            const hearings = Array.isArray(list) ? [...list] : [];
             const now = new Date();
-            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const elapsed = Math.floor((today - start) / (1000 * 60 * 60 * 24));
-            const remaining = 120 - elapsed;
-            const end = new Date(y, m - 1, d + 120);
-            const endDateFormatted = `${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}-${end.getFullYear()}`;
-            return { elapsed, remaining, endDateFormatted };
-        }
-
-        // Auto-format "First Last #1234" or "#1234 First Last" into "Last, First #1234" (keeps existing "Last, First ..." as-is)
-        function formatDetailName(raw) {
-            const s = String(raw || '').trim().replace(/\s+/g, ' ');
-            if (!s || s.includes(',')) return s;
-            const parts = s.split(' ');
-            const leading = [];
-            while (parts.length > 0 && /^#\S+$/.test(parts[0])) {
-                leading.push(parts.shift());
-            }
-            const trailing = [];
-            while (parts.length > 0 && /^(#\S+|\(.*\))$/.test(parts[parts.length - 1])) {
-                trailing.unshift(parts.pop());
-            }
-            const suffix = [...leading, ...trailing];
-            if (parts.length < 2) return s;
-            const last = parts.pop();
-            const first = parts.join(' ');
-            return `${last}, ${first}${suffix.length ? ' ' + suffix.join(' ') : ''}`;
-        }
-
-        // Extract last name for alphabetical sorting ("Last, First #1234" -> "Last", "First Last #1234" -> "Last")
-        function getLastNameSortKey(raw) {
-            const s = String(raw || '').trim();
-            if (!s) return '';
-            if (s.includes(',')) return s.split(',')[0].trim();
-            const parts = s.split(/\s+/);
-            while (parts.length > 1 && /^(#\S+|\(.*\))$/.test(parts[parts.length - 1])) {
-                parts.pop();
-            }
-            return parts[parts.length - 1] || s;
-        }
-
-        function renderMainBoard() {
-            const grid = document.getElementById('sectionsGrid');
-            const emptyState = document.getElementById('emptyState');
-            if (!grid) return;
-
-            const sections = Array.isArray(state.sections) ? state.sections : [];
-            if (!sections.length) {
-                grid.innerHTML = '';
-                if (emptyState && currentView === 'main') emptyState.classList.remove('hidden');
-                return;
-            }
-            if (emptyState) emptyState.classList.add('hidden');
-
-            const isEditable = currentRole !== 'locked' && !isDakboardMode;
-            grid.innerHTML = sections.map(sec => {
-                const subs = Array.isArray(sec.subs) ? sec.subs : [];
-                const secTitleLower = String(sec.title || sec.name || '').trim().toLowerCase();
-                const isLinkableSec = /radio.*staffing/i.test(secTitleLower) || /patrol.*staffing/i.test(secTitleLower);
-                return `
-                    <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
-                        class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
-                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
-                            <div class="flex items-center gap-2 min-w-0">
-                                ${isEditable ? `<i data-lucide="grip-vertical" class="w-4 h-4 text-slate-400 shrink-0"></i>` : ''}
-                                <h2 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(sec.title || sec.name || 'Section')}</h2>
-                            </div>
-                            ${isEditable && currentRole === 'admin' ? `
-                                <button type="button" onclick="openAddSubModal('${escapeHtml(sec.id)}')"
-                                    class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition shrink-0"
-                                    title="Add subsection to ${escapeHtml(sec.title || 'Section')}">
-                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                                </button>
-                            ` : ''}
-                        </div>
-                        <div class="p-4 space-y-2.5">
-                            ${subs.length ? subs.map(sub => {
-                                const val = Number(sub.value) || 0;
-                                const subLabelLower = String(sub.label || sub.name || '').trim().toLowerCase();
-                                const isAutoSynced = subLabelLower.includes('pending')
-                                    || subLabelLower === 'temporary details'
-                                    || subLabelLower === 'permanent assignments'
-                                    || subLabelLower === 'inner district'
-                                    || subLabelLower === 'details'
-                                    || subLabelLower === 'arbitration';
-                                const linkOp = sub.linkOp || 'none';
-                                const linkTargetId = sub.linkTargetId || '';
-                                const otherSubs = subs.filter(x => x && String(x.id) !== String(sub.id));
-                                return `
-                                    <div ${isEditable ? `draggable="true" ondragstart="handleSubDragStart(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragover="handleSubDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSubDrop(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragend="handleDragEnd(event)"` : ''}
-                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/60 border flex flex-col gap-1.5 ${isEditable ? 'cursor-grab active:cursor-grabbing' : ''}">
-                                        <div class="flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                                            ${isEditable ? `<i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>` : ''}
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-sm font-semibold flex items-center gap-1.5 min-w-0">
-                                                    <span class="truncate">${escapeHtml(sub.label || sub.name || '')}</span>
-                                                    ${isEditable ? `
-                                                        <button type="button" onclick="editSubLabel('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
-                                                            class="p-0.5 rounded text-slate-400 hover:text-indigo-500 transition shrink-0"
-                                                            title="Rename subcategory">
-                                                            <i data-lucide="pencil" class="w-3 h-3"></i>
-                                                        </button>
-                                                    ` : ''}
-                                                    ${isEditable && currentRole === 'admin' ? `
-                                                        <button type="button" onclick="openDeleteSubModal('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
-                                                            class="p-0.5 rounded text-slate-400 hover:text-rose-500 transition shrink-0"
-                                                            title="Delete subcategory">
-                                                            <i data-lucide="trash-2" class="w-3 h-3"></i>
-                                                        </button>
-                                                    ` : ''}
-                                                    ${isAutoSynced ? `<span class="edit-only px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 text-[9px] font-bold uppercase shrink-0">Auto</span>` : ''}
-                                                </div>
-                                                ${formatRecentUpdate(sub)}
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-1.5 shrink-0">
-                                            ${isEditable && !isAutoSynced ? `
-                                                <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${Math.max(0, val - 1)})"
-                                                    class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-sm font-bold flex items-center justify-center transition">−</button>
-                                            ` : ''}
-                                            <input type="number" min="0" value="${val}" autocomplete="off" ${isEditable && !isAutoSynced ? '' : 'readonly disabled'}
-                                                onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
-                                                class="w-16 text-right text-xl font-extrabold bg-transparent rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isEditable && !isAutoSynced ? 'cursor-text' : 'opacity-90'}" />
-                                            ${isEditable && !isAutoSynced ? `
-                                                <button type="button" onclick="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', ${val + 1})"
-                                                    class="w-7 h-7 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-sm font-bold flex items-center justify-center transition">+</button>
-                                            ` : ''}
-                                        </div>
-                                        </div>
-                                        ${isEditable && currentRole === 'admin' && isLinkableSec && otherSubs.length ? `
-                                            <div class="admin-only flex flex-wrap items-center gap-1.5 pl-5 pt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                                <span class="font-semibold">Link:</span>
-                                                <select onchange="updateSubLinkOp('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
-                                                    class="rounded-md px-1.5 py-0.5 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold ${linkOp === 'add' ? 'text-emerald-600 dark:text-emerald-400' : (linkOp === 'sub' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400')}">
-                                                    <option value="none" ${linkOp === 'none' ? 'selected' : ''}>None</option>
-                                                    <option value="add" ${linkOp === 'add' ? 'selected' : ''}>+ Add to</option>
-                                                    <option value="sub" ${linkOp === 'sub' ? 'selected' : ''}>− Subtract from</option>
-                                                </select>
-                                                <select onchange="updateSubLinkTarget('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
-                                                    class="rounded-md px-1.5 py-0.5 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200 max-w-[160px] truncate">
-                                                    <option value="">Select subsection...</option>
-                                                    ${otherSubs.map(t => `<option value="${escapeHtml(t.id)}" ${String(linkTargetId) === String(t.id) ? 'selected' : ''}>${escapeHtml(t.label || t.name || '')}</option>`).join('')}
-                                                </select>
-                                            </div>
-                                        ` : ''}
-                                    </div>
-                                `;
-                            }).join('') : `<div class="text-xs text-slate-400 italic">No subsections yet.</div>`}
-                        </div>
-                    </section>
-                `;
-            }).join('');
-        }
-
-        function editSubLabel(sectionId, subId) {
-            if (!requireSignedIn()) return;
-            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
-            if (!sec || !Array.isArray(sec.subs)) return;
-            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
-            if (!sub) return;
-            openPrompt('Edit Subcategory Name', sub.label || sub.name || '', 'text', (newLabel) => {
-                const cleaned = String(newLabel || '').trim();
-                if (!cleaned) return;
-                const oldLabel = sub.label || sub.name || '';
-                sub.label = cleaned;
-                sub.lastUpdatedBy = currentUser;
-                sub.lastUpdatedAt = new Date().toISOString();
-                logAudit(`Renamed subcategory in ${sec.title}`, `"${oldLabel}" → "${cleaned}"`);
-                persistState();
-                render();
-                showToast(`Renamed to "${cleaned}"`);
+            const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            const toMs = (dateStr) => {
+                if (!dateStr) return null;
+                const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (!m) return null;
+                return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+            };
+            return hearings.sort((a, b) => {
+                const ma = toMs(a?.date);
+                const mb = toMs(b?.date);
+                if (ma === null && mb === null) return 0;
+                if (ma === null) return 1;
+                if (mb === null) return -1;
+                const da = Math.abs(ma - todayMs);
+                const db = Math.abs(mb - todayMs);
+                if (da !== db) return da - db;
+                return ma - mb;
             });
         }
 
@@ -2100,7 +1878,7 @@ function runPulseBoardAutomation() {
             const container = document.getElementById('hearingsDynamicList');
             if (!container) return;
 
-            const hearings = Array.isArray(state.hearings) ? state.hearings : [];
+            const hearings = getSortedHearingsByClosestDate(state.hearings);
             if (!hearings.length) {
                 container.innerHTML = `<div class="col-span-full text-center py-12 px-4 rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-sm font-medium">No upcoming hearings scheduled.</div>`;
                 return;
@@ -2309,7 +2087,7 @@ function runPulseBoardAutomation() {
 
             const lines = rawText
                 .split('\n')
-                .map(l => l.trim().replace(/^\d+[\.\)]\s*/, '').trim())
+                .map(l => formatHearingName(l))
                 .filter(Boolean);
 
             if (!lines.length) {
@@ -2593,7 +2371,7 @@ function runPulseBoardAutomation() {
             let pageNum = 1;
             let y = drawHeader(pageNum);
 
-            (state.hearings || []).forEach(list => {
+            getSortedHearingsByClosestDate(state.hearings).forEach(list => {
                 const title = normalizeHearingType(list.type) === 'safety' ? "Safety Director's Hearing" : "Chief's Hearing";
                 const prep = list.prepDate ? `   |   Prep: ${formatDateMMDDYYYY(list.prepDate)}` : '';
 
@@ -3189,6 +2967,192 @@ function runPulseBoardAutomation() {
             }).join('');
         }
 
+        // ===== DETAIL & MAIN BOARD HELPERS =====
+        function getDetailMetrics(startDateStr) {
+            if (!startDateStr) return { elapsed: 0, remaining: 120, endDateFormatted: '—' };
+            const parts = String(startDateStr).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return { elapsed: 0, remaining: 120, endDateFormatted: '—' };
+            const [y, m, d] = parts;
+            const start = new Date(y, m - 1, d);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const elapsed = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+            const remaining = Math.max(0, 120 - Math.max(0, elapsed));
+            const end = new Date(start);
+            end.setDate(end.getDate() + 120);
+            const endDateFormatted = `${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}-${end.getFullYear()}`;
+            return { elapsed, remaining, endDateFormatted };
+        }
+
+        function formatDetailName(raw) {
+            const s = String(raw || '').trim().replace(/\s+/g, ' ');
+            if (!s) return '';
+            if (s.includes(',')) return s;
+            let badge = '';
+            let rest = s;
+            const leadingBadge = rest.match(/^(#\S+)\s+(.+)$/);
+            if (leadingBadge) {
+                badge = leadingBadge[1];
+                rest = leadingBadge[2].trim();
+            } else {
+                const trailingBadge = rest.match(/^(.+?)\s+(#\S+(?:\s*\([^)]*\))?)$/);
+                if (trailingBadge) {
+                    rest = trailingBadge[1].trim();
+                    badge = trailingBadge[2].trim();
+                }
+            }
+            const parts = rest.split(/\s+/);
+            if (parts.length >= 2) {
+                const last = parts.pop();
+                const first = parts.join(' ');
+                return `${last}, ${first}${badge ? ' ' + badge : ''}`;
+            }
+            return s;
+        }
+
+        function getLastNameSortKey(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (s.includes(',')) return s.split(',')[0].trim();
+            const clean = s.replace(/#\S+/g, '').trim();
+            const parts = clean.split(/\s+/);
+            return parts[parts.length - 1] || s;
+        }
+
+        function applySubsectionLinkDelta(sec, sourceSub, oldVal, newVal) {
+            if (!sec || !sourceSub || !sourceSub.linkTargetId || sourceSub.linkOp === 'none') return;
+            const target = (sec.subs || []).find(x => x && String(x.id) === String(sourceSub.linkTargetId));
+            if (!target) return;
+            const delta = newVal - oldVal;
+            if (delta === 0) return;
+            target.value = Math.max(0, (Number(target.value) || 0) + (sourceSub.linkOp === 'sub' ? -delta : delta));
+            target.lastUpdatedBy = currentUser;
+            target.lastUpdatedAt = new Date().toISOString();
+        }
+
+        function syncPendingHearingsToMainBoard() {
+            const hearings = Array.isArray(state.hearings) ? state.hearings : [];
+            let poChiefs = 0, poSafety = 0, ccsChiefs = 0, ccsSafety = 0;
+            hearings.forEach(list => {
+                if (!list) return;
+                const isSafety = normalizeHearingType(list.type) === 'safety';
+                (Array.isArray(list.cases) ? list.cases : []).forEach(c => {
+                    const name = getHearingCaseName(c);
+                    if (isCCSEntry(name)) {
+                        if (isSafety) ccsSafety++; else ccsChiefs++;
+                    } else {
+                        if (isSafety) poSafety++; else poChiefs++;
+                    }
+                });
+            });
+            const secPatrol = (state.sections || []).find(s => s && /patrol officer/i.test(s.title || ''));
+            const secRadio = (state.sections || []).find(s => s && /radio/i.test(s.title || ''));
+            const setSubVal = (sec, regex, val) => {
+                if (!sec || !Array.isArray(sec.subs)) return;
+                const sub = sec.subs.find(x => x && regex.test(x.label || ''));
+                if (sub) sub.value = val;
+            };
+            setSubVal(secPatrol, /pending chief/i, poChiefs);
+            setSubVal(secPatrol, /pending safety/i, poSafety);
+            setSubVal(secRadio, /pending chief/i, ccsChiefs);
+            setSubVal(secRadio, /pending safety/i, ccsSafety);
+        }
+
+        function syncDetailsToMainBoard() {
+            const secPatrol = (state.sections || []).find(s => s && /patrol officer/i.test(s.title || ''));
+            if (!secPatrol || !Array.isArray(secPatrol.subs)) return;
+            const total = Array.isArray(state.details) ? state.details.length : 0;
+            const arbCount = Array.isArray(state.arbitration) ? state.arbitration.length : 0;
+            const subDetails = secPatrol.subs.find(x => x && /^details$/i.test((x.label || '').trim()));
+            if (subDetails) subDetails.value = total;
+            const subArb = secPatrol.subs.find(x => x && /^arbitration$/i.test((x.label || '').trim()));
+            if (subArb) subArb.value = arbCount;
+        }
+
+        function renderMainBoard() {
+            const grid = document.getElementById('sectionsGrid');
+            const emptyState = document.getElementById('emptyState');
+            if (!grid) return;
+
+            const sections = Array.isArray(state.sections) ? state.sections : [];
+            if (!sections.length) {
+                grid.innerHTML = '';
+                if (emptyState) emptyState.classList.remove('hidden');
+                return;
+            }
+            if (emptyState) emptyState.classList.add('hidden');
+
+            const isEditable = currentRole !== 'locked' && !isDakboardMode;
+            const isAdmin = currentRole === 'admin' && !isDakboardMode;
+
+            grid.innerHTML = sections.map(sec => {
+                const subs = Array.isArray(sec.subs) ? sec.subs : [];
+                return `
+                    <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
+                        class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
+                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
+                            <h2 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(sec.title || 'Section')}</h2>
+                            ${isAdmin ? `
+                                <button type="button" onclick="openAddSubModal('${escapeHtml(sec.id)}')"
+                                    class="p-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 transition shrink-0"
+                                    title="Add subsection">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                        <div class="p-4 space-y-2.5">
+                            ${subs.length ? subs.map(sub => {
+                                const targetSub = sub.linkTargetId ? subs.find(x => x && String(x.id) === String(sub.linkTargetId)) : null;
+                                const linkHint = (sub.linkOp && sub.linkOp !== 'none' && targetSub)
+                                    ? `<div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">Linked: ${sub.linkOp === 'sub' ? '−' : '+'} ${escapeHtml(targetSub.label || '')}</div>`
+                                    : '';
+                                return `
+                                    <div ${isEditable ? `draggable="true" ondragstart="handleSubDragStart(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragover="handleSubDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSubDrop(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragend="handleDragEnd(event)"` : ''}
+                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-3">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-sm font-bold leading-snug">${escapeHtml(sub.label || '')}</div>
+                                            ${linkHint}
+                                            ${isEditable ? formatRecentUpdate(sub) : ''}
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <input type="number" min="0" value="${Number(sub.value) || 0}" ${isEditable ? '' : 'disabled'}
+                                                onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
+                                                class="w-16 text-right font-black text-xl bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg px-1" />
+                                            ${isAdmin ? `
+                                                <button type="button" onclick="openDeleteSubModal('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
+                                                    class="p-1 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition"
+                                                    title="Delete subsection">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('') : `<div class="text-xs text-slate-400 italic">No subsections yet.</div>`}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        function render() {
+            syncPendingHearingsToMainBoard();
+            syncDetailsToMainBoard();
+            updateLastUpdatedBadge();
+            if (currentView === 'hearings') {
+                renderHearings();
+            } else if (currentView === 'details') {
+                renderDetails();
+            } else if (currentView === 'arbitration') {
+                renderArbitration();
+            } else {
+                renderMainBoard();
+            }
+            if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+
         function startLiveClock() {
             const tick = () => {
                 const el = document.getElementById('liveClock');
@@ -3292,45 +3256,75 @@ function runPulseBoardAutomation() {
                 }
 
                 window._saveStateFn = async (nextState) => {
+                    window._isSaving = true;
                     try {
                         setSyncStatus('syncing');
                         const payload = JSON.parse(JSON.stringify(nextState));
                         payload.updatedAt = new Date().toISOString();
+                        if (window.state) window.state.updatedAt = payload.updatedAt;
+                        if (!auth.currentUser) {
+                            try {
+                                await signInAnonymously(auth);
+                            } catch (authErr) {
+                                console.warn('Auth retry skipped during save:', authErr);
+                            }
+                        }
                         if (auth.currentUser) {
                             await setDoc(stateDocRef, payload, { merge: true });
                             setSyncStatus('online');
+                            const banner = document.getElementById('firestoreStatusBanner');
+                            if (banner) banner.classList.add('hidden');
                         } else {
-                            // Retry anonymous auth once before reporting offline
-                            try {
-                                await signInAnonymously(auth);
-                                await setDoc(stateDocRef, payload, { merge: true });
-                                setSyncStatus('online');
-                            } catch (retryErr) {
-                                console.warn('Auth retry failed during save:', retryErr);
-                                setSyncStatus('offline');
-                                const banner = document.getElementById('firestoreStatusBanner');
-                                const text = document.getElementById('firestoreStatusText');
-                                if (banner && text) {
-                                    text.textContent = `Save blocked (not signed in to Firebase): ${retryErr.message || retryErr}`;
-                                    banner.classList.remove('hidden');
-                                }
-                            }
+                            throw new Error('Firebase Auth unavailable');
                         }
                     } catch (err) {
-                        console.error('Firestore save error:', err);
-                        setSyncStatus('offline');
-                        const banner = document.getElementById('firestoreStatusBanner');
-                        const text = document.getElementById('firestoreStatusText');
-                        if (banner && text) {
-                            text.textContent = `Save error: ${err.message || err}`;
-                            banner.classList.remove('hidden');
+                        console.warn('Firestore SDK save failed, trying REST fallback:', err);
+                        try {
+                            const toRestVal = (v) => {
+                                if (v === null || v === undefined) return { nullValue: null };
+                                if (typeof v === 'boolean') return { booleanValue: v };
+                                if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+                                if (typeof v === 'string') return { stringValue: v };
+                                if (Array.isArray(v)) return { arrayValue: { values: v.map(toRestVal) } };
+                                if (typeof v === 'object') {
+                                    const fields = {};
+                                    for (const k of Object.keys(v)) fields[k] = toRestVal(v[k]);
+                                    return { mapValue: { fields } };
+                                }
+                                return { stringValue: String(v) };
+                            };
+                            const payload = JSON.parse(JSON.stringify(nextState));
+                            payload.updatedAt = new Date().toISOString();
+                            const fields = {};
+                            for (const k of Object.keys(payload)) fields[k] = toRestVal(payload[k]);
+                            const res = await fetch(`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/pulseboard/main_state?key=${firebaseConfig.apiKey}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ fields })
+                            });
+                            if (!res.ok) throw new Error(`REST save HTTP ${res.status}`);
+                            setSyncStatus('online');
+                            const banner = document.getElementById('firestoreStatusBanner');
+                            if (banner) banner.classList.add('hidden');
+                        } catch (restErr) {
+                            console.error('Firestore REST save error:', restErr);
+                            setSyncStatus('offline');
+                            const banner = document.getElementById('firestoreStatusBanner');
+                            const text = document.getElementById('firestoreStatusText');
+                            if (banner && text) {
+                                text.textContent = `Save error: ${restErr.message || err.message || err}`;
+                                banner.classList.remove('hidden');
+                            }
                         }
+                    } finally {
+                        setTimeout(() => { window._isSaving = false; }, 600);
                     }
                 };
 
                 onSnapshot(
                     stateDocRef,
                     async (snapshot) => {
+                        if (window._isSaving) return;
                         if (snapshot.exists()) {
                             const remote = snapshot.data();
                             if (remote && typeof remote === 'object') {
@@ -3346,10 +3340,9 @@ function runPulseBoardAutomation() {
                             const banner = document.getElementById('firestoreStatusBanner');
                             const text = document.getElementById('firestoreStatusText');
                             if (banner && text) {
-                                text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state.`;
+                                text.textContent = `Connected to pulseboard-e688e, but no document found at: pulseboard/main_state. Did not overwrite.`;
                                 banner.classList.remove('hidden');
                             }
-                            if (auth.currentUser) window._saveStateFn(window.state);
                         }
                         setSyncStatus('online');
                         applyCurrentView();
@@ -3371,9 +3364,8 @@ function runPulseBoardAutomation() {
                     }
                 );
 
-                if (isDakboardMode) {
-                    fetchLiveRestState();
-                }
+                // Always kick off an immediate REST fetch so real users & numbers load right away
+                fetchLiveRestState();
             } catch (err) {
                 console.error('Firebase init error:', err);
                 setSyncStatus('offline');
