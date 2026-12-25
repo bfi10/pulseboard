@@ -1940,13 +1940,34 @@ function runPulseBoardAutomation() {
             render();
         }
 
+        function stepSubValue(sectionId, subId, delta) {
+            if (!requireSignedIn()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            const nextVal = Math.max(0, (Number(sub.value) || 0) + Number(delta || 0));
+            updateSubValue(sectionId, subId, nextVal);
+        }
+
+        function getAutoSourceBadge(subLabel) {
+            const lbl = String(subLabel || '').trim();
+            if (/^pending chief/i.test(lbl) || /^pending safety/i.test(lbl)) {
+                return { text: 'From Hearings', cls: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' };
+            }
+            if (/^details$/i.test(lbl)) {
+                return { text: 'From Details', cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300' };
+            }
+            if (/^arbitration$/i.test(lbl)) {
+                return { text: 'From Arbitration', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' };
+            }
+            return null;
+        }
+
         function editHearingCaseName(listId, origIdx) {
             if (!requireSignedIn()) return;
             const list = (state.hearings || []).find(l => l && String(l.id) === String(listId));
             if (!list || !Array.isArray(list.cases) || !list.cases[origIdx]) return;
-            if (typeof list.cases[origIdx] === 'string') {
-                list.cases[origIdx] = { name: list.cases[origIdx] };
-            }
             const c = list.cases[origIdx];
             const oldName = getHearingCaseName(c);
             openPrompt('Edit Hearing Name', oldName, 'text', (newName) => {
@@ -3175,16 +3196,56 @@ function runPulseBoardAutomation() {
             const isEditable = currentRole !== 'locked' && !isDakboardMode;
             const isAdmin = currentRole === 'admin' && !isDakboardMode;
 
-            grid.innerHTML = sections.map(sec => {
+            const sectionThemes = [
+                {
+                    card: 'border-indigo-300/80 dark:border-indigo-700/70',
+                    header: 'bg-indigo-50/95 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800/80 text-indigo-950 dark:text-indigo-100',
+                    row: 'bg-indigo-50/45 dark:bg-indigo-950/25 border-indigo-200/70 dark:border-indigo-800/50 border-l-4 border-l-indigo-500',
+                    num: 'text-indigo-900 dark:text-indigo-100'
+                },
+                {
+                    card: 'border-emerald-300/80 dark:border-emerald-700/70',
+                    header: 'bg-emerald-50/95 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/80 text-emerald-950 dark:text-emerald-100',
+                    row: 'bg-emerald-50/45 dark:bg-emerald-950/25 border-emerald-200/70 dark:border-emerald-800/50 border-l-4 border-l-emerald-500',
+                    num: 'text-emerald-900 dark:text-emerald-100'
+                },
+                {
+                    card: 'border-amber-300/80 dark:border-amber-700/70',
+                    header: 'bg-amber-50/95 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-100',
+                    row: 'bg-amber-50/45 dark:bg-amber-950/25 border-amber-200/70 dark:border-amber-800/50 border-l-4 border-l-amber-500',
+                    num: 'text-amber-900 dark:text-amber-100'
+                },
+                {
+                    card: 'border-sky-300/80 dark:border-sky-700/70',
+                    header: 'bg-sky-50/95 dark:bg-sky-950/60 border-sky-200 dark:border-sky-800/80 text-sky-950 dark:text-sky-100',
+                    row: 'bg-sky-50/45 dark:bg-sky-950/25 border-sky-200/70 dark:border-sky-800/50 border-l-4 border-l-sky-500',
+                    num: 'text-sky-900 dark:text-sky-100'
+                },
+                {
+                    card: 'border-violet-300/80 dark:border-violet-700/70',
+                    header: 'bg-violet-50/95 dark:bg-violet-950/60 border-violet-200 dark:border-violet-800/80 text-violet-950 dark:text-violet-100',
+                    row: 'bg-violet-50/45 dark:bg-violet-950/25 border-violet-200/70 dark:border-violet-800/50 border-l-4 border-l-violet-500',
+                    num: 'text-violet-900 dark:text-violet-100'
+                },
+                {
+                    card: 'border-rose-300/80 dark:border-rose-700/70',
+                    header: 'bg-rose-50/95 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800/80 text-rose-950 dark:text-rose-100',
+                    row: 'bg-rose-50/45 dark:bg-rose-950/25 border-rose-200/70 dark:border-rose-800/50 border-l-4 border-l-rose-500',
+                    num: 'text-rose-900 dark:text-rose-100'
+                }
+            ];
+
+            grid.innerHTML = sections.map((sec, secIdx) => {
+                const theme = sectionThemes[secIdx % sectionThemes.length];
                 const subs = Array.isArray(sec.subs) ? sec.subs : [];
                 return `
                     <section ${isEditable ? `draggable="true" ondragstart="handleSectionDragStart(event, '${escapeHtml(sec.id)}')" ondragover="handleSectionDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSectionDrop(event, '${escapeHtml(sec.id)}')" ondragend="handleDragEnd(event)"` : ''}
-                        class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-visible transition">
-                        <div class="px-5 py-3.5 rounded-t-3xl border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 flex items-center justify-between gap-2">
+                        class="rounded-3xl bg-white dark:bg-slate-900 border ${theme.card} shadow-sm overflow-visible transition">
+                        <div class="px-5 py-3.5 rounded-t-3xl border-b ${theme.header} flex items-center justify-between gap-2">
                             <h2 class="text-base font-extrabold tracking-tight truncate">${escapeHtml(sec.title || 'Section')}</h2>
                             ${isAdmin ? `
                                 <button type="button" onclick="openAddSubModal('${escapeHtml(sec.id)}')"
-                                    class="p-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 dark:text-indigo-300 transition shrink-0"
+                                    class="p-1.5 rounded-xl bg-white/70 hover:bg-white text-slate-800 dark:bg-slate-900/60 dark:hover:bg-slate-900 dark:text-slate-100 transition shrink-0"
                                     title="Add subsection">
                                     <i data-lucide="plus" class="w-4 h-4"></i>
                                 </button>
@@ -3192,25 +3253,32 @@ function runPulseBoardAutomation() {
                         </div>
                         <div class="p-4 space-y-2.5">
                             ${subs.length ? subs.map(sub => {
-                                const targetSub = sub.linkTargetId ? subs.find(x => x && String(x.id) === String(sub.linkTargetId)) : null;
-                                const linkHint = (sub.linkOp && sub.linkOp !== 'none' && targetSub)
-                                    ? `<div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">Linked: ${sub.linkOp === 'sub' ? '−' : '+'} ${escapeHtml(targetSub.label || '')}</div>`
-                                    : '';
+                                const sourceBadge = getAutoSourceBadge(sub.label);
                                 return `
                                     <div ${isEditable ? `draggable="true" ondragstart="handleSubDragStart(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragover="handleSubDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleSubDrop(event, '${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')" ondragend="handleDragEnd(event)"` : ''}
-                                        class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-3">
+                                        class="p-2.5 rounded-2xl border ${theme.row} flex items-center justify-between gap-3">
                                         <div class="min-w-0 flex-1">
                                             <div class="text-sm font-bold leading-snug">${escapeHtml(sub.label || '')}</div>
-                                            ${linkHint}
+                                            ${sourceBadge ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${sourceBadge.cls}">${sourceBadge.text}</span>` : ''}
                                             ${isEditable ? formatRecentUpdate(sub) : ''}
                                         </div>
-                                        <div class="flex items-center gap-1.5 shrink-0">
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            ${isEditable ? `
+                                                <button type="button" onclick="stepSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', -1)"
+                                                    class="dakboard-hide w-7 h-7 rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 font-black text-base leading-none flex items-center justify-center transition"
+                                                    title="Decrease by 1">−</button>
+                                            ` : ''}
                                             <input type="number" min="0" value="${Number(sub.value) || 0}" ${isEditable ? '' : 'disabled'}
                                                 onchange="updateSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', this.value)"
-                                                class="w-16 text-right font-black text-xl bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg px-1" />
+                                                class="w-14 text-center font-black text-xl bg-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-lg px-0.5 ${theme.num}" />
+                                            ${isEditable ? `
+                                                <button type="button" onclick="stepSubValue('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}', 1)"
+                                                    class="dakboard-hide w-7 h-7 rounded-lg bg-slate-200/80 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 font-black text-base leading-none flex items-center justify-center transition"
+                                                    title="Increase by 1">+</button>
+                                            ` : ''}
                                             ${isAdmin ? `
                                                 <button type="button" onclick="openDeleteSubModal('${escapeHtml(sec.id)}', '${escapeHtml(sub.id)}')"
-                                                    class="p-1 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition"
+                                                    class="p-1 ml-0.5 rounded-lg text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition"
                                                     title="Delete subsection">
                                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                                 </button>
