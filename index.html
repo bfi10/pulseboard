@@ -881,7 +881,11 @@
             details: [],
             arbitration: [],
             auditLog: [],
-            updatedAt: null
+            updatedAt: null,
+            updatedAtMain: null,
+            updatedAtHearings: null,
+            updatedAtDetails: null,
+            updatedAtArbitration: null
         };
         window.state = state;
 
@@ -928,8 +932,10 @@
             if (!el) return;
             el.textContent = msg;
             el.classList.remove('hidden');
-            clearTimeout(el._t);
-            el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 3000);
         }
 
         function setSyncStatus(status) {
@@ -937,24 +943,30 @@
             const dot = document.getElementById('syncStatusDot');
             const text = document.getElementById('syncStatusText');
             if (!badge || !dot || !text) return;
-            if (status === 'online') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-                text.textContent = 'Online • Synced';
-            } else if (status === 'syncing') {
-                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-[10px]';
-                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-                text.textContent = 'Online • Syncing...';
-            } else {
+            if (status === 'offline') {
                 badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 font-bold text-[10px]';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
                 text.textContent = 'Offline';
+            } else if (status === 'syncing') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+                text.textContent = 'Syncing...';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-bold text-[10px]';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+                text.textContent = 'Online • Syncing';
             }
         }
 
-        function getLastUpdatedLabel() {
+        function getLastUpdatedLabel(board = null) {
             const s = window.state || state || {};
-            const ts = s.updatedAt || s.lastUpdated || null;
+            let ts = null;
+            if (board === 'main') ts = s.updatedAtMain || s.updatedAt || s.lastUpdated || null;
+            else if (board === 'hearings') ts = s.updatedAtHearings || s.updatedAt || s.lastUpdated || null;
+            else if (board === 'details') ts = s.updatedAtDetails || s.updatedAt || s.lastUpdated || null;
+            else if (board === 'arbitration') ts = s.updatedAtArbitration || s.updatedAt || s.lastUpdated || null;
+            else ts = s.updatedAt || s.lastUpdated || null;
+
             if (!ts) {
                 return new Date().toLocaleString('en-US', {
                     month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
@@ -968,16 +980,37 @@
         }
 
         function updateLastUpdatedBadge() {
-            const label = `Last Updated: ${getLastUpdatedLabel()}`;
-            document.querySelectorAll('.last-updated, #dakboardLastUpdated, #hearingsDakboardLastUpdated, #detailsDakboardLastUpdated, #arbitrationDakboardLastUpdated').forEach(el => {
-                el.textContent = label;
+            const globalEl = document.getElementById('dakboardLastUpdated');
+            if (globalEl) globalEl.textContent = `Last Updated: ${getLastUpdatedLabel(currentView)}`;
+
+            document.querySelectorAll('#mainDakboardBar .last-updated').forEach(el => {
+                el.textContent = `Last Updated: ${getLastUpdatedLabel('main')}`;
             });
+            const hEl = document.getElementById('hearingsDakboardLastUpdated');
+            if (hEl) hEl.textContent = `Last Updated: ${getLastUpdatedLabel('hearings')}`;
+            const dEl = document.getElementById('detailsDakboardLastUpdated');
+            if (dEl) dEl.textContent = `Last Updated: ${getLastUpdatedLabel('details')}`;
+            const aEl = document.getElementById('arbitrationDakboardLastUpdated');
+            if (aEl) aEl.textContent = `Last Updated: ${getLastUpdatedLabel('arbitration')}`;
         }
 
-        function persistState() {
+        function persistState(board = null) {
             const nowIso = new Date().toISOString();
             state.updatedAt = nowIso;
             if (window.state) window.state.updatedAt = nowIso;
+            if (board === 'main') {
+                state.updatedAtMain = nowIso;
+                if (window.state) window.state.updatedAtMain = nowIso;
+            } else if (board === 'hearings') {
+                state.updatedAtHearings = nowIso;
+                if (window.state) window.state.updatedAtHearings = nowIso;
+            } else if (board === 'details') {
+                state.updatedAtDetails = nowIso;
+                if (window.state) window.state.updatedAtDetails = nowIso;
+            } else if (board === 'arbitration') {
+                state.updatedAtArbitration = nowIso;
+                if (window.state) window.state.updatedAtArbitration = nowIso;
+            }
             updateLastUpdatedBadge();
             if (typeof window._saveStateFn === 'function') {
                 window._saveStateFn(state);
@@ -1387,7 +1420,7 @@ function runPulseBoardAutomation() {
             });
             logAudit('Reset Zero', 'All Main Board subsection totals set to 0');
             closeModal('resetZeroModal');
-            persistState();
+            persistState('main');
             render();
             showToast('All Main Board totals reset to 0');
         }
@@ -1452,7 +1485,7 @@ function runPulseBoardAutomation() {
             ];
 
             logAudit('Restored from Dec 18 PDF', 'Restored all Main Board sections, counts, and link rules');
-            persistState();
+            persistState('main');
             render();
             showToast('Restored Main Board data from Dec 18 PDF and saved to Firebase!');
         }
@@ -1473,7 +1506,7 @@ function runPulseBoardAutomation() {
             });
             logAudit('Added section', title);
             closeModal('sectionModal');
-            persistState();
+            persistState('main');
             render();
             showToast(`Added section "${title}"`);
         }
@@ -1511,7 +1544,7 @@ function runPulseBoardAutomation() {
             });
             logAudit(`Added subsection to ${sec.title}`, label);
             closeModal('subModal');
-            persistState();
+            persistState('main');
             render();
             showToast(`Added "${label}" to ${sec.title}`);
         }
@@ -1747,7 +1780,23 @@ function runPulseBoardAutomation() {
             sub.lastUpdatedBy = currentUser;
             sub.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated link operation in ${sec.title}`, `${sub.label}: ${sub.linkOp}`);
-            persistState();
+            persistState('main');
+            render();
+        }
+
+        function updateSubLinkTarget(sectionId, subId, targetId) {
+            if (!requireAdmin()) return;
+            const sec = (state.sections || []).find(s => s && String(s.id) === String(sectionId));
+            if (!sec || !Array.isArray(sec.subs)) return;
+            const sub = sec.subs.find(x => x && String(x.id) === String(subId));
+            if (!sub) return;
+            sub.linkTargetId = targetId || '';
+            if (targetId && (!sub.linkOp || sub.linkOp === 'none')) sub.linkOp = 'add';
+            const target = sec.subs.find(x => x && String(x.id) === String(targetId));
+            sub.lastUpdatedBy = currentUser;
+            sub.lastUpdatedAt = new Date().toISOString();
+            logAudit(`Updated linked subsection in ${sec.title}`, `${sub.label} → ${target ? target.label : 'None'}`);
+            persistState('main');
             render();
         }
 
@@ -1793,7 +1842,7 @@ function runPulseBoardAutomation() {
             sec.subs = sec.subs.filter(x => x && String(x.id) !== String(subId));
             logAudit(`Deleted subcategory from ${sec.title}`, sub ? (sub.label || sub.name || subId) : subId);
             closeModal('deleteSubModal');
-            persistState();
+            persistState('main');
             render();
             showToast(`Deleted "${sub ? (sub.label || sub.name || 'subcategory') : 'subcategory'}"`);
         }
@@ -1848,7 +1897,7 @@ function runPulseBoardAutomation() {
             const [moved] = list.splice(fromIdx, 1);
             list.splice(toIdx, 0, moved);
             logAudit('Reordered sections', `${moved.title}`);
-            persistState();
+            persistState('main');
             render();
         }
 
@@ -1870,7 +1919,7 @@ function runPulseBoardAutomation() {
             const [moved] = fromSec.subs.splice(fromIdx, 1);
             toSec.subs.splice(toIdx, 0, moved);
             logAudit('Reordered subsections', `${moved.label}`);
-            persistState();
+            persistState('main');
             render();
         }
 
@@ -1887,7 +1936,7 @@ function runPulseBoardAutomation() {
             sub.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated ${sec.title} • ${sub.label}`, `Set to ${nextVal}`);
             applySubsectionLinkDelta(sec, sub, oldVal, nextVal);
-            persistState();
+            persistState('main');
             render();
         }
 
@@ -1907,7 +1956,7 @@ function runPulseBoardAutomation() {
                 c.lastUpdatedBy = currentUser;
                 c.lastUpdatedAt = new Date().toISOString();
                 logAudit('Renamed hearing case', `"${oldName}" → "${cleaned}"`);
-                persistState();
+                persistState('hearings');
                 render();
                 showToast(`Updated name to "${cleaned}"`);
             });
@@ -2066,7 +2115,7 @@ function runPulseBoardAutomation() {
             c.lastUpdatedBy = currentUser;
             c.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated hearing checkbox`, `${getHearingCaseName(c)} • ${field}: ${checked ? 'Yes' : 'No'}`);
-            persistState();
+            persistState('hearings');
             render();
         }
 
@@ -2082,7 +2131,7 @@ function runPulseBoardAutomation() {
             c.lastUpdatedBy = currentUser;
             c.lastUpdatedAt = new Date().toISOString();
             logAudit(`Updated hearing note`, getHearingCaseName(c));
-            persistState();
+            persistState('hearings');
             render();
         }
 
@@ -2101,7 +2150,7 @@ function runPulseBoardAutomation() {
                     cleaned ? 'Updated Case Prep Date' : 'Cleared Case Prep Date',
                     `${normalizeHearingType(list.type) === 'safety' ? "Safety Director's" : "Chief's"} (${list.date || 'No date'}) → ${cleaned ? formatDateMMDDYYYY(cleaned) : 'None'}`
                 );
-                persistState();
+                persistState('hearings');
                 render();
                 showToast(cleaned ? `Case Prep Date set to ${formatDateMMDDYYYY(cleaned)}` : 'Case Prep Date cleared');
             });
@@ -2168,7 +2217,7 @@ function runPulseBoardAutomation() {
             if (bulkEl) bulkEl.value = '';
             if (prepEl) prepEl.value = '';
             logAudit(`Added ${newCases.length} hearing case(s)`, `${type === 'safety' ? "Safety Director's" : "Chief's"} • ${date}`);
-            persistState();
+            persistState('hearings');
             render();
             showToast(`Added ${newCases.length} case(s) to Hearing List`);
         }
@@ -2210,7 +2259,7 @@ function runPulseBoardAutomation() {
             }
             logAudit(`Manually deleted hearing case: ${removedName}`, `Reason: ${reason} (${list.date || 'No date'})`);
             closeModal('deleteHearingModal');
-            persistState();
+            persistState('hearings');
             render();
             showToast('Hearing case deleted and logged');
         }
@@ -2257,13 +2306,12 @@ function runPulseBoardAutomation() {
             const gap = 6;
             const cols = 3;
             const cardW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
-            const lastUpdated = getLastUpdatedLabel();
+            const lastUpdated = getLastUpdatedLabel('main');
 
             const cleanPdfText = (val) => String(val ?? '')
                 .replace(/[—–]/g, '-')
                 .replace(/→/g, '->')
-                .replace(/•/g, '|')
-                .replace(/['’]/g, "'");
+                .replace(/•/g, '|');
 
             const drawHeader = (pageNum) => {
                 doc.setFillColor(241, 245, 249);
@@ -2388,7 +2436,7 @@ function runPulseBoardAutomation() {
             const pageH = doc.internal.pageSize.getHeight();
             const margin = 12;
             const contentW = pageW - margin * 2;
-            const lastUpdated = getLastUpdatedLabel();
+            const lastUpdated = getLastUpdatedLabel('details');
 
             const drawHeader = (pageNum) => {
                 doc.setFillColor(241, 245, 249);
@@ -2516,7 +2564,7 @@ function runPulseBoardAutomation() {
             const pageH = doc.internal.pageSize.getHeight();
             const margin = 12;
             const contentW = pageW - margin * 2;
-            const lastUpdated = getLastUpdatedLabel();
+            const lastUpdated = getLastUpdatedLabel('arbitration');
 
             const drawHeader = (pageNum) => {
                 doc.setFillColor(241, 245, 249);
@@ -2740,7 +2788,7 @@ function runPulseBoardAutomation() {
 
             e.target.reset();
             logAudit('Added detail entry', `${name} (${from} → ${to}, ${basis})`);
-            persistState();
+            persistState('details');
             render();
             showToast(`Added ${name} to Detail Tracker`);
         }
@@ -2751,7 +2799,7 @@ function runPulseBoardAutomation() {
             const item = state.details.find(d => d && String(d.id) === String(id));
             state.details = state.details.filter(d => d && String(d.id) !== String(id));
             logAudit('Removed detail entry', item ? item.name : id);
-            persistState();
+            persistState('details');
             render();
             showToast('Detail entry removed');
         }
@@ -2863,7 +2911,7 @@ function runPulseBoardAutomation() {
 
             e.target.reset();
             logAudit('Added arbitration entry', `${memberName}${attorney ? ' • ' + attorney : ''}`);
-            persistState();
+            persistState('arbitration');
             render();
             showToast(`Added ${memberName} to Arbitration Queue`);
         }
@@ -2905,7 +2953,7 @@ function runPulseBoardAutomation() {
             item.lastUpdatedAt = new Date().toISOString();
             logAudit('Edited arbitration entry', `${memberName}${item.status ? ' • ' + item.status : ''}`);
             closeModal('editArbitrationModal');
-            persistState();
+            persistState('arbitration');
             render();
             showToast(`Updated ${memberName}`);
         }
@@ -2916,7 +2964,7 @@ function runPulseBoardAutomation() {
             const item = state.arbitration.find(a => a && String(a.id) === String(id));
             state.arbitration = state.arbitration.filter(a => a && String(a.id) !== String(id));
             logAudit('Removed arbitration entry', item ? item.memberName : id);
-            persistState();
+            persistState('arbitration');
             render();
             showToast('Arbitration entry removed');
         }
@@ -2945,7 +2993,7 @@ function runPulseBoardAutomation() {
             const [moved] = list.splice(fromIdx, 1);
             list.splice(toIdx, 0, moved);
             logAudit('Reordered arbitration queue', `${moved.memberName || ''}`);
-            persistState();
+            persistState('arbitration');
             render();
         }
 
@@ -3288,6 +3336,10 @@ function runPulseBoardAutomation() {
                         if (Array.isArray(remote.arbitration)) window.state.arbitration = remote.arbitration;
                         if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
                         if (remote.updatedAt) window.state.updatedAt = remote.updatedAt;
+                        if (remote.updatedAtMain) window.state.updatedAtMain = remote.updatedAtMain;
+                        if (remote.updatedAtHearings) window.state.updatedAtHearings = remote.updatedAtHearings;
+                        if (remote.updatedAtDetails) window.state.updatedAtDetails = remote.updatedAtDetails;
+                        if (remote.updatedAtArbitration) window.state.updatedAtArbitration = remote.updatedAtArbitration;
                         setSyncStatus('online');
                         applyCurrentView();
                         return true;
@@ -3377,6 +3429,10 @@ function runPulseBoardAutomation() {
                                 if (Array.isArray(remote.arbitration)) window.state.arbitration = remote.arbitration;
                                 if (Array.isArray(remote.auditLog)) window.state.auditLog = remote.auditLog;
                                 if (remote.updatedAt) window.state.updatedAt = remote.updatedAt;
+                                if (remote.updatedAtMain) window.state.updatedAtMain = remote.updatedAtMain;
+                                if (remote.updatedAtHearings) window.state.updatedAtHearings = remote.updatedAtHearings;
+                                if (remote.updatedAtDetails) window.state.updatedAtDetails = remote.updatedAtDetails;
+                                if (remote.updatedAtArbitration) window.state.updatedAtArbitration = remote.updatedAtArbitration;
                             }
                         } else {
                             const banner = document.getElementById('firestoreStatusBanner');
